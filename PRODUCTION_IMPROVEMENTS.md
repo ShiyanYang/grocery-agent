@@ -19,15 +19,15 @@ _Last updated: 2026-11-27_
 
 ### Round 2: infrastructure, reliability and evaluation
 12. ✅ **`.gitignore`**: models and generated files are excluded.
-13. ✅ **Configuration module** (`config.py`): defaults, env-var and `.env` overrides, dev/prod/testing profiles, model validation.
+13. ✅ **Configuration module** (`agent/config.py`): defaults, env-var and `.env` overrides, dev/prod/testing profiles, model validation.
 14. ✅ **Switched from llama-cpp (GGUF) to MLX**: the model loads from a local MLX directory.
 15. ✅ **Model cache**: `Agent.get_model()` loads each model once and reuses it.
 16. ✅ **JSON schema validation** of meal plans (`MEAL_PLAN_SCHEMA` + `jsonschema`).
 17. ✅ **Self-repair loop**: invalid plans are sent back to the model with specific feedback, up to `MAX_REPAIR_ATTEMPTS` times.
 18. ✅ **Injectable I/O**: `generate_meal_plan(input_fn, output_fn)` lets tests, the eval and the GUI script the conversation.
 19. ✅ **Unit tests** (`test/`, pytest, 80 tests, all passing): the LLM is mocked, so no model is needed.
-20. ✅ **Evaluation harness** (`eval.py`): scripted cases run several times each and are graded by rule checks and an LLM judge; results go to `eval_results.json` and the README.
-21. ✅ **Desktop chat GUI** (`chat_gui.py`, run via `run_gui.py`).
+20. ✅ **Evaluation harness** (`evals/eval.py`): scripted cases run several times each and are graded by rule checks and an LLM judge; results go to `evals/results/eval_results.json` and the README.
+21. ✅ **Desktop chat GUI** (`gui/chat_gui.py`, run via `run_gui.py`).
 22. ✅ **Test & Quality agent** definition for coding assistants (`.github/agents/test-quality.agent.md`).
 23. ✅ **README simplified** and updated for MLX.
 
@@ -40,14 +40,14 @@ _Last updated: 2026-11-27_
 29. ✅ **Fresh eval run** with all fixes: rule checks 14/15, judge 14/15, judge score 4.40.
 
 ### Round 4: fixing the agent and setup
-30. ✅ **Leak-aware pantry filter in the agent**: it uses the eval's rules, now shared in `ingredient_match.py`, so leaks like `chicken breasts` are removed. Since both share the rules, review `possible_pantry_items` to catch mistakes in them.
+30. ✅ **Leak-aware pantry filter in the agent**: it uses the eval's rules, now shared in `agent/ingredient_match.py`, so leaks like `chicken breasts` are removed. Since both share the rules, review `possible_pantry_items` to catch mistakes in them.
 31. ✅ **Complete, pinned dependencies**: added `jsonschema`, pinned `mlx-lm==0.31.3`, and added `requirements-dev.txt` with `pytest`. Packages that `mlx-lm` depends on aren't pinned yet.
 32. ✅ **Self-repair diagnoses nested plans correctly**: the full JSON value is parsed, so nested plans get schema feedback with an example instead of a wrong "not valid JSON". Not yet exercised in a full eval run.
 33. ✅ **Fixed the failing self-repair test**: the fake model now saves a copy of the messages it receives on each call.
 34. ✅ **Cleaned up config and repo leftovers**: removed unused llama-cpp settings, fixed `.env.example`, and finished renaming `receipt_agent` to `grocery-agent`.
 
 ### Round 5: chat GUI
-35. ✅ **GUI runs the real agent**: `chat_gui.py` runs `generate_meal_plan()` and `generate_shopping_list()` on a worker thread, like `main.py`, with `agent.py` unchanged. Tested with a fake agent only.
+35. ✅ **GUI runs the real agent**: `gui/chat_gui.py` runs `generate_meal_plan()` and `generate_shopping_list()` on a worker thread, like `main.py`, with `agent/core.py` unchanged. Tested with a fake agent only.
 36. ✅ **GUI usability**: editable pantry panel, the meal plan as a table with a per-meal "To buy" column, speaker icons, and a processing animation instead of the spinning wheel.
 37. ✅ **Friendlier GUI redesign**: a warm kitchen theme with chat bubbles, tap-to-answer suggestions, the meal plan as day cards, a tick-off shopping list, and the agent's internal status messages hidden or turned into plain words.
 
@@ -56,7 +56,7 @@ _Last updated: 2026-11-27_
     every score from 1 to 5 now has a description (before, only 1 and 5 did), and the judge writes `issues` before
     its verdict and score, so it looks for problems before it decides. In the next full run the judge still gave a 5
     ("no issues") to 2 plans while listing an issue.
-39. ✅ **Pantry prompt asks for every ingredient**: `_pantry_instruction()` in `agent.py` tells the model that buying
+39. ✅ **Pantry prompt asks for every ingredient**: `_pantry_instruction()` in `agent/core.py` tells the model that buying
     is expected and each meal must list every ingredient the dish needs, so plans no longer leave out ingredients
     that aren't in the pantry ("Lentil Soup" with only salt). On 5 cases × 3 runs: rule checks 14/15, judge 15/15,
     average judge score 4.73 (up from 3.33). The vegetarian case went from judge 0/3 to 3/3.
@@ -68,7 +68,7 @@ _Last updated: 2026-11-27_
 41. ✅ **14 new eval cases (19 in total)**: late allergy, change of mind, vague and conflicting requests, hidden
     ingredients, halal, a full week, and pantry edge cases.
 42. ✅ **New `min_turns_used` rule check**: fails a plan made before a late turn (e.g. "Oh, I'm allergic to peanuts") was read.
-43. ✅ **Pass rate per category** in the eval summary (`per_category`), and `python eval.py --category <name>` runs one category.
+43. ✅ **Pass rate per category** in the eval summary (`per_category`), and `python -m evals.eval --category <name>` runs one category.
 44. ✅ **Full eval run, 19 cases × 3 runs**: rule checks 44/57 (77%), judge 47/55 (85%). All 13 rule failures were real,
     and no plan broke a diet. The judge missed 4 real problems that the rules caught. New problems found are under
     High priority below.
@@ -110,8 +110,8 @@ and join the days.
 ### 3. Ingredients bundled into one string
 In 2 of 15 earlier runs, the model wrote each meal's ingredients as one comma-separated string
 (`["pasta, canned tomatoes, olive oil, ..."]`). The schema accepts it, so neither grader noticed: the shopping
-list became 4 long entries and pantry items weren't removed. Options: reject it in `check_meal_plan` (`meal_plan.py`) with repair
-feedback, or split it in `build_shopping_list` (`shopping_list.py`) (careful: `"boneless, skinless chicken breast"` is one item),
+list became 4 long entries and pantry items weren't removed. Options: reject it in `check_meal_plan` (`agent/meal_plan.py`) with repair
+feedback, or split it in `build_shopping_list` (`agent/shopping_list.py`) (careful: `"boneless, skinless chicken breast"` is one item),
 and add a rule check so the eval catches it. #9 (structured ingredients) would also prevent it.
 
 ### 4. Pantry matching still guesses from free text
@@ -119,7 +119,7 @@ The agent removes leaks like `chicken breasts` (item 30), but:
 - Entries with unknown words such as `brown rice` vs pantry `rice` are kept on the list and need a human decision.
 - **Quantities aren't handled**: `1 lb boneless chicken breast` and `1/4 cup extra virgin olive oil` are pantry items
   but were listed for review instead of removed. Strip leading amounts and units before matching.
-- `diced` should be added to `SAME_ITEM_QUALIFIERS` in `ingredient_match.py`.
+- `diced` should be added to `SAME_ITEM_QUALIFIERS` in `agent/ingredient_match.py`.
 - **Duplicates**: `onion` and `onions` can both appear on the shopping list, and no rule check catches it.
 
 Long term: see #9 (structured ingredients).
@@ -144,7 +144,7 @@ the agent stop asking and plan with sensible defaults once the user asks for the
 - **Judge is slow**: ~55 s per plan, adding ~50 minutes to a 57-run eval.
 - **Human check of the judge**: the 37 labeled plans were judged by one person, only 1 real plan was bad,
   and the labels weren't saved, so the check can't be repeated. Following the Hugging Face guide:
-  - Save the labels to a file (e.g. `eval_data/human_labels.jsonl`). Each label gets the same 1–5 score and
+  - Save the labels to a file (e.g. `evals/data/human_labels.jsonl`). Each label gets the same 1–5 score and
     yes/no fields as the judge.
   - Cover every score level, including bad plans (the guide uses about 7 per level). Have a second person label them if possible.
   - Add a script that reports agreement: correlation for the 1–5 score and percent agreement for each yes/no field.
@@ -162,7 +162,7 @@ def load_pantry():
 
 ### 8. The plan can have the wrong number of days
 One `veg_3day_breakfast_dinner` run asked for 3 days and got a 1-day plan; the agent accepted it. Add a day-count
-check to `check_meal_plan` (`meal_plan.py`), like the meal-type check (item 47):
+check to `check_meal_plan` (`agent/meal_plan.py`), like the meal-type check (item 47):
 - Read the requested days from the user's messages, keeping the latest ("make that 5 days instead of 3"). Accept
   "3 days", "three days" and "a week". No number found → no check.
 - If the plan's day count differs, send feedback such as "The plan has 1 day; 3 days were requested."
@@ -177,7 +177,7 @@ check to `check_meal_plan` (`meal_plan.py`), like the meal-type check (item 47):
 Ingredients are free text, so every pantry comparison has to guess which words are the item ("cooked brown
 rice", "1 lb boneless chicken breast"). Change each ingredient in `MEAL_PLAN_SCHEMA` to
 `{"item": "chicken breast", "prep": "boneless", "amount": "1 lb"}` so the agent and the eval compare only `item`.
-Needs a schema, prompt and `shopping_list.py` change, and an eval run to confirm the 8B model follows it.
+Needs a schema, prompt and `agent/shopping_list.py` change, and an eval run to confirm the 8B model follows it.
 
 ### 10. Try Gemma 4 E4B as the agent model
 It's far stronger than Llama 3 8B (MMLU-Pro ~69% vs ~41%) and smaller (5 GB vs 8 GB). It may also fix #1 (following
@@ -186,20 +186,20 @@ they come), run the eval and compare transcripts. If it becomes the agent, chang
 26B-A4B), so the model isn't grading itself.
 
 ### 11. More tests and eval cases
-- `pantry.py` and `memory.py` have no tests yet (load/save, missing or corrupt files).
+- `agent/pantry.py` and `agent/memory.py` have no tests yet (load/save, missing or corrupt files).
 - The eval now has 19 cases (item 41). Gaps from `FAILURE_TAXONOMY.md`:
   - A **change of mind after the plan** can't be tested, because the agent ends the conversation once it has a valid plan.
   - Add a rule check for **shopping-list duplicates** (#4).
   - Only 3 runs per case, so one run changes a case's pass rate by 33%. Use more runs for the cases that matter most.
 
 ### 12. Module docstrings and examples
-`pantry.py` and `memory.py` have no module docstring. `agent.py` has one now but no usage example:
+`agent/pantry.py` and `agent/memory.py` have no module docstring. `agent/core.py` has one now but no usage example:
 ```python
 """
-agent.py - the meal-planning chat with the model, and the shopping list that follows it.
+core.py - the meal-planning chat with the model, and the shopping list that follows it.
 
 Example:
-    >>> from agent import Agent
+    >>> from agent.core import Agent
     >>> agent = Agent("./models/llama-3-8b-instruct-mlx")
     >>> meal_plan = agent.generate_meal_plan()
     >>> shopping_list = agent.generate_shopping_list(meal_plan)
@@ -253,9 +253,9 @@ MLX only runs on Apple Silicon macOS, so a standard Linux Docker image won't wor
 ## Testing checklist
 
 - [x] Unit tests for agent core functions
-- [ ] Unit tests for `pantry.py` and `memory.py`
+- [ ] Unit tests for `agent/pantry.py` and `agent/memory.py`
 - [x] LLM output validation tests (schema, JSON, self-repair)
-- [x] End-to-end eval of the meal-plan pipeline (`eval.py`)
+- [x] End-to-end eval of the meal-plan pipeline (`evals/eval.py`)
 - [x] Eval cases tagged by failure category, with per-category pass rates
 - [x] Error handling tests for edge cases (None/empty plans, malformed meals)
 - [ ] Memory persistence tests
@@ -274,8 +274,8 @@ MLX only runs on Apple Silicon macOS, so a standard Linux Docker image won't wor
    - [ ] Reply with the plan right away when the user asks for it (#5)
    - [ ] Fix full-week plans running out of tokens (#2)
    - [ ] Catch ingredients bundled into one string (agent + eval)
-   - [ ] Rerun the eval with the Mac kept awake (`caffeinate -i python eval.py`) so timings are recorded
-   - [x] Fresh `python eval.py` run with the new judge prompt, then update the README results table
+   - [ ] Rerun the eval with the Mac kept awake (`caffeinate -i python -m evals.eval`) so timings are recorded
+   - [x] Fresh `python -m evals.eval` run with the new judge prompt, then update the README results table
    - [x] Pantry prompt asks for every ingredient (item 39)
    - [x] Failure categories and 14 new eval cases (items 40–44)
 2. **Short term**
@@ -284,7 +284,7 @@ MLX only runs on Apple Silicon macOS, so a standard Linux Docker image won't wor
    - [ ] Pantry matching: strip quantities, add `diced`, catch duplicates (#4)
    - [ ] Decide the correct behaviour for the two PRODUCT DECISION NEEDED cases (#5)
    - [ ] Save human labels to a file, with an agreement script
-   - [ ] Tests for `pantry.py` / `memory.py`
+   - [ ] Tests for `agent/pantry.py` / `agent/memory.py`
    - [ ] File locking
    - [ ] Run the GUI end to end with the MLX model
    - [ ] Pin all installed versions (`pip freeze > requirements.lock`)
@@ -312,5 +312,5 @@ MLX only runs on Apple Silicon macOS, so a standard Linux Docker image won't wor
 - Estimate prices for the shopping list using a tool
 
 **Code quality**
-- Refactor the code for readability (done for `score_run` in `eval.py`; others to go)
+- Refactor the code for readability (done for `score_run` in `evals/eval.py`; others to go)
 - Understand the tests

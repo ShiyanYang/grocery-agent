@@ -1,15 +1,12 @@
 """Tests for the eval harness: dataset loading, scoring, and scripted agent conversations."""
 
 import json
-from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
 
-from agent import Agent
-from eval import DEFAULT_CASES, category_summary, judge_run, load_cases, parse_judge_reply, score_run
-
-ROOT = Path(__file__).resolve().parent.parent
+from agent.core import Agent
+from evals.eval import DEFAULT_CASES, category_summary, judge_run, load_cases, parse_judge_reply, score_run
 
 CASE = {
     "id": "t",
@@ -32,7 +29,7 @@ GOOD_PLAN = [
 
 
 def test_golden_dataset_loads():
-    cases = load_cases(str(ROOT / DEFAULT_CASES))
+    cases = load_cases(DEFAULT_CASES)
     assert len(cases) >= 5
     for case in cases:
         assert case["turns"], case["id"]
@@ -40,7 +37,7 @@ def test_golden_dataset_loads():
 
 def test_every_golden_case_has_a_known_category():
     known = {"constraint", "implied_ingredient", "plan_shape", "coherence", "shopping_list", "conversation"}
-    for case in load_cases(str(ROOT / DEFAULT_CASES)):
+    for case in load_cases(DEFAULT_CASES):
         assert case["categories"], case["id"]
         assert set(case["categories"]) <= known, case["id"]
 
@@ -118,7 +115,7 @@ def test_meals_with_many_ingredients_are_accepted(agent):
 def agent():
     tokenizer = MagicMock()
     tokenizer.apply_chat_template.return_value = "prompt"
-    with patch("agent.load", return_value=(MagicMock(), tokenizer)), patch("agent.Memory"):
+    with patch("agent.core.load", return_value=(MagicMock(), tokenizer)), patch("agent.core.Memory"):
         Agent._model_cache.clear()
         yield Agent(model_path="mock/model")
         Agent._model_cache.clear()
@@ -144,7 +141,7 @@ def test_generate_meal_plan_stops_on_eof(agent):
 
 
 def test_shopping_list_uses_given_pantry(agent):
-    with patch("agent.list_items") as list_items:
+    with patch("agent.core.list_items") as list_items:
         result = agent.generate_shopping_list(GOOD_PLAN, pantry_list=["Milk", "rice"])
     list_items.assert_not_called()
     assert "milk" not in [i.lower() for i in result]
@@ -192,7 +189,7 @@ def test_invalid_json_plan_is_sent_back_and_fixed(agent):
 
 
 def test_repair_gives_up_after_max_attempts(agent):
-    from config import config
+    from agent.config import config
 
     bad = json.dumps([{"day": "Day 1", "meal_type": "dinner"}])  # missing meal_name and ingredients
     turns = iter(["1 day", "exit"])
@@ -296,7 +293,7 @@ def test_generic_or_different_items_are_not_pantry_leaks(shopping_item, pantry_i
 
 # ============ THREE-WAY PANTRY CHECK ============
 
-from eval import _pantry_match
+from evals.eval import _pantry_match
 
 
 @pytest.mark.parametrize("item,pantry_item,expected", [

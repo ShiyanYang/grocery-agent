@@ -1,4 +1,4 @@
-from pantry import add_item, remove_item, list_items
+from agent.pantry import add_item, remove_item, list_items
 import logging
 import sys
 

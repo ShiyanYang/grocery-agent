@@ -12,11 +12,11 @@ Tests cover critical, easy-to-break functionality:
 import json
 import pytest
 from unittest.mock import MagicMock, patch
-from agent import Agent, build_system_prompt
-from meal_plan import check_meal_plan
-from meal_types import find_meal_types, find_refused_meal_types, update_requested_meal_types
-from shopping_list import build_shopping_list
-from config import config
+from agent.core import Agent, build_system_prompt
+from agent.meal_plan import check_meal_plan
+from agent.meal_types import find_meal_types, find_refused_meal_types, update_requested_meal_types
+from agent.shopping_list import build_shopping_list
+from agent.config import config
 
 
 # ============ FIXTURES ============
@@ -26,8 +26,8 @@ def agent():
     """Create an Agent instance with a mocked MLX model and tokenizer."""
     mock_tokenizer = MagicMock()
     mock_tokenizer.apply_chat_template.return_value = "prompt"
-    with patch("agent.load", return_value=(MagicMock(), mock_tokenizer)):
-        with patch("agent.Memory"):
+    with patch("agent.core.load", return_value=(MagicMock(), mock_tokenizer)):
+        with patch("agent.core.Memory"):
             return Agent(model_path="mock/path/to/model")
 
 # ============ CORE BUSINESS LOGIC: SHOPPING LIST GENERATION ============
@@ -44,7 +44,7 @@ def test_generate_shopping_list_basic_workflow(agent):
     ]
     pantry = ["salt"]
     
-    with patch("agent.list_items", return_value=pantry):
+    with patch("agent.core.list_items", return_value=pantry):
         result = agent.generate_shopping_list(meal_plan)
         
         assert "eggs" in result
@@ -54,14 +54,14 @@ def test_generate_shopping_list_basic_workflow(agent):
 
 def test_generate_shopping_list_none_meal_plan(agent):
     """Test shopping list handles None meal plan gracefully."""
-    with patch("agent.list_items", return_value=[]):
+    with patch("agent.core.list_items", return_value=[]):
         result = agent.generate_shopping_list(None)
         assert result == []
 
 
 def test_generate_shopping_list_empty_meal_plan(agent):
     """Test shopping list handles empty meal plan."""
-    with patch("agent.list_items", return_value=[]):
+    with patch("agent.core.list_items", return_value=[]):
         result = agent.generate_shopping_list([])
         assert result == []
 
@@ -70,7 +70,7 @@ def test_generate_shopping_list_pantry_search_fails(agent):
     """Test shopping list generation when pantry search fails (graceful fallback)."""
     meal_plan = [{"ingredients": ["eggs"]}]
     
-    with patch("agent.list_items", side_effect=Exception("File error")):
+    with patch("agent.core.list_items", side_effect=Exception("File error")):
         result = agent.generate_shopping_list(meal_plan)
         # Should treat failed pantry as empty and include all ingredients
         assert "eggs" in result
@@ -165,7 +165,7 @@ def test_generate_shopping_list_multi_day_meals(agent):
     ]
     pantry = ["oil"]
     
-    with patch("agent.list_items", return_value=pantry):
+    with patch("agent.core.list_items", return_value=pantry):
         result = agent.generate_shopping_list(meal_plan)
         
         # Should have: eggs, tomato, pasta, bread, butter (but NOT oil)
@@ -183,7 +183,7 @@ def test_all_ingredients_in_pantry(agent):
     ]
     pantry = ["eggs", "salt", "oil"]
     
-    with patch("agent.list_items", return_value=pantry):
+    with patch("agent.core.list_items", return_value=pantry):
         result = agent.generate_shopping_list(meal_plan)
         assert result == []
 
@@ -221,7 +221,7 @@ def test_pantry_search_reads_disk_each_time(agent):
     """The pantry may change between calls, so each search reads it again."""
     pantry_items = ["tomato", "salt"]
 
-    with patch("agent.list_items", return_value=pantry_items) as mock_list:
+    with patch("agent.core.list_items", return_value=pantry_items) as mock_list:
         assert agent.search_pantry() == pantry_items
         assert agent.search_pantry() == pantry_items
         assert mock_list.call_count == 2
@@ -235,7 +235,7 @@ def test_generate_shopping_list_handles_missing_ingredients_field(agent):
     ]
     pantry = []
     
-    with patch("agent.list_items", return_value=pantry):
+    with patch("agent.core.list_items", return_value=pantry):
         result = agent.generate_shopping_list(meal_plan)
         
         # Should only include ingredients from second meal
@@ -246,7 +246,7 @@ def test_generate_meal_plan_accepts_markdown_wrapped_json(agent):
     """Test meal-plan parser accepts valid JSON wrapped in markdown fences."""
     response = "```json\n[{\"day\": \"Day 1\", \"meal_type\": \"breakfast\", \"meal_name\": \"Omelet\", \"ingredients\": [\"eggs\", \"spinach\"]}]\n```"
 
-    with patch("agent.generate", return_value=response):
+    with patch("agent.core.generate", return_value=response):
         agent.tokenizer.apply_chat_template.return_value = "prompt"
         agent.memory.add = MagicMock()
 
@@ -307,7 +307,7 @@ def test_meal_plan_prompt_lists_pantry_items(agent):
     agent.tokenizer.apply_chat_template.return_value = "prompt"
     agent.memory.add = MagicMock()
 
-    with patch("agent.generate", return_value="How many people?"):
+    with patch("agent.core.generate", return_value="How many people?"):
         agent.generate_meal_plan(input_fn=MagicMock(side_effect=["3 days", "exit"]),
                                  output_fn=MagicMock(),
                                  pantry_list=["whole chicken", "celery", "  "])
@@ -324,8 +324,8 @@ def test_meal_plan_reads_pantry_from_disk_when_not_given(agent):
     agent.tokenizer.apply_chat_template.return_value = "prompt"
     agent.memory.add = MagicMock()
 
-    with patch("agent.list_items", return_value=["rice"]), \
-         patch("agent.generate", return_value="How many people?"):
+    with patch("agent.core.list_items", return_value=["rice"]), \
+         patch("agent.core.generate", return_value="How many people?"):
         agent.generate_meal_plan(input_fn=MagicMock(side_effect=["3 days", "exit"]),
                                  output_fn=MagicMock())
 
@@ -336,7 +336,7 @@ def test_meal_plan_prompt_with_empty_pantry(agent):
     agent.tokenizer.apply_chat_template.return_value = "prompt"
     agent.memory.add = MagicMock()
 
-    with patch("agent.generate", return_value="How many people?"):
+    with patch("agent.core.generate", return_value="How many people?"):
         agent.generate_meal_plan(input_fn=MagicMock(side_effect=["3 days", "exit"]),
                                  output_fn=MagicMock(),
                                  pantry_list=[])
@@ -356,7 +356,7 @@ BREAKFAST_DINNER = [_meal("breakfast"), _meal("dinner")]
 
 
 @pytest.mark.parametrize("text,expected", [
-    # Phrasings from eval_data/meal_plan_cases.jsonl
+    # Phrasings from evals/data/meal_plan_cases.jsonl
     ("I'm vegetarian. Only breakfast and dinner. No nuts please.", {"breakfast", "dinner"}),
     ("Dinner only, Italian food please.", {"dinner"}),
     ("Breakfast, lunch and dinner. No dietary restrictions.", {"breakfast", "lunch", "dinner"}),
@@ -453,7 +453,7 @@ def _run_meal_plan(agent, model_replies, user_inputs):
     agent.tokenizer.apply_chat_template.reset_mock()
     agent.tokenizer.apply_chat_template.return_value = "prompt"
     agent.memory.add = MagicMock()
-    with patch("agent.generate", side_effect=model_replies):
+    with patch("agent.core.generate", side_effect=model_replies):
         plan = agent.generate_meal_plan(input_fn=MagicMock(side_effect=user_inputs),
                                         output_fn=MagicMock(), pantry_list=[])
     last_messages = agent.tokenizer.apply_chat_template.call_args.args[0]

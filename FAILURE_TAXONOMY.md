@@ -1,8 +1,8 @@
 # Failure taxonomy
 
 The ways the meal-plan agent has failed, or could fail, grouped into categories. Every eval case in
-`eval_data/meal_plan_cases.jsonl` lists the categories it targets in its `categories` field. The eval
-summary reports a pass rate per category (`per_category`), and `python eval.py --category conversation` runs
+`evals/data/meal_plan_cases.jsonl` lists the categories it targets in its `categories` field. The eval
+summary reports a pass rate per category (`per_category`), and `python -m evals.eval --category conversation` runs
 only the cases in one category.
 
 Built from reading eval transcripts by hand: note each problem in plain words, group the notes, then count.

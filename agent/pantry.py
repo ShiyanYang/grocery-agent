@@ -4,13 +4,15 @@ import logging
 from typing import List
 from pathlib import Path
 
+from agent.config import config
+
 logger = logging.getLogger(__name__)
 
-PANTRY_FILE = "data/pantry.json"
+PANTRY_FILE = config.PANTRY_FILE
 
 def _ensure_data_dir():
-    """Ensure data directory exists."""
-    Path("data").mkdir(exist_ok=True)
+    """Ensure the folder that holds the pantry file exists."""
+    Path(PANTRY_FILE).parent.mkdir(parents=True, exist_ok=True)
 
 def load_pantry() -> List[str]:
     """Load pantry items from JSON file."""
