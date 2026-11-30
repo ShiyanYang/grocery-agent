@@ -190,9 +190,12 @@ source venv/bin/activate  # On Windows: venv\Scripts\activate
 
 ### 3. Install Development Dependencies
 ```bash
-pip install -r requirements-dev.txt   # app dependencies + pytest
-# Optional: pip install pytest-cov black pylint mypy
+pip install -r requirements-dev.txt   # app dependencies + pytest, ruff, ty, pre-commit
+pre-commit install                    # run Ruff on every commit
 ```
+
+Ruff (lint) and ty (types) read their settings from `pyproject.toml`. GitHub Actions runs
+`ruff check`, `ty check` and `pytest` on every pull request (`.github/workflows/checks.yml`).
 
 ### 4. Create Feature Branch
 ```bash
@@ -206,6 +209,11 @@ git checkout -b feature/your-feature-name
 
 ### 6. Test Your Changes
 ```bash
+# Lint, type check and unit tests (the same checks CI runs)
+ruff check .
+ty check
+pytest
+
 # Test import
 python -c "from agent.core import Agent; print('✅ Import successful')"
 

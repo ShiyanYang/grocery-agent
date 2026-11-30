@@ -16,19 +16,19 @@ def print_help():
 def main():
     print("Shopping Pantry Manager")
     print_help()
-    
+
     try:
         while True:
             try:
                 command = input("> ").strip()
-                
+
                 if not command:
                     continue
-                    
+
                 if command.lower() == "quit":
                     print("Goodbye!")
                     break
-                    
+
                 elif command.lower() == "list":
                     items = list_items()
                     if not items:
@@ -37,7 +37,7 @@ def main():
                         print("Pantry items:")
                         for item in items:
                             print(f"  - {item}")
-                    
+
                 elif command.lower().startswith("add "):
                     item = command[4:].strip()
                     if not item:
@@ -48,8 +48,8 @@ def main():
                             print(f"Added '{item}' to pantry")
                         except Exception as e:
                             logger.error(f"Failed to add item: {e}")
-                            print(f"Error: Could not add item")
-                    
+                            print("Error: Could not add item")
+
                 elif command.lower().startswith("remove "):
                     item = command[7:].strip()
                     if not item:
@@ -60,21 +60,21 @@ def main():
                             print(result)
                         except Exception as e:
                             logger.error(f"Failed to remove item: {e}")
-                            print(f"Error: Could not remove item")
-                    
+                            print("Error: Could not remove item")
+
                 elif command.lower() == "help":
                     print_help()
-                    
+
                 else:
                     print(f"Unknown command: '{command}'. Type 'help' for available commands.")
-                    
+
             except KeyboardInterrupt:
                 print("\nGoodbye!")
                 break
             except Exception as e:
                 logger.error(f"Error processing command: {e}")
                 print(f"Error: {e}")
-                
+
     except Exception as e:
         logger.error(f"Application error: {e}", exc_info=True)
         sys.exit(1)

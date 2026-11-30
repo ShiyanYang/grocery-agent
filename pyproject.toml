@@ -1,0 +1,29 @@
+# Settings shared by the editor, the pre-commit hook and CI, so they all check the same things.
+
+[tool.ruff]
+target-version = "py314"
+line-length = 120
+extend-exclude = ["models"]
+
+[tool.ruff.lint]
+# E/W: style errors, F: pyflakes (unused names, undefined names), I: import order,
+# UP: modern Python syntax, B: common bug patterns.
+select = ["E", "W", "F", "I", "UP", "B"]
+# Long lines are mostly prompt text and messages, where wrapping would change the text itself.
+ignore = ["E501"]
+
+[tool.ruff.lint.per-file-ignores]
+# eval.py adds the repo root to sys.path before importing agent, so those imports can't be at the top.
+"evals/eval.py" = ["E402"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["agent", "evals", "gui"]
+
+[tool.ty.environment]
+python-version = "3.14"
+
+[tool.ty.src]
+include = ["agent", "evals", "gui", "test", "main.py", "app.py", "run_gui.py"]
+
+[tool.pytest.ini_options]
+testpaths = ["test"]

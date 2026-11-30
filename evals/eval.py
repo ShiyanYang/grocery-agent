@@ -41,9 +41,10 @@ import re
 import sys
 import tempfile
 import time
+from collections.abc import Callable
 from pathlib import Path
 from statistics import mean
-from typing import Any, Callable, Dict, List
+from typing import Any
 
 # Running `python evals/eval.py` puts evals/ on the import path, not the repo root,
 # so add the root here to make `import agent...` work either way.
@@ -67,7 +68,7 @@ DEFAULT_OUTPUT = str(REPO_ROOT / "evals" / "results" / "latest.json")
 
 # ============ DATASET ============
 
-def load_cases(path: str) -> List[Dict[str, Any]]:
+def load_cases(path: str) -> list[dict[str, Any]]:
     cases = []
     with open(path, encoding="utf-8") as f:
         for lineno, line in enumerate(f, 1):
@@ -95,7 +96,7 @@ def _contains_term(ingredient: str, term: str) -> bool:
     return re.search(_term_pattern(term), _norm(ingredient)) is not None
 
 
-def _meals(meal_plan: Any) -> List[Dict[str, Any]]:
+def _meals(meal_plan: Any) -> list[dict[str, Any]]:
     """Keep only well-formed meal dicts, coercing ingredients to a list of strings."""
     if not isinstance(meal_plan, list):
         return []
@@ -109,7 +110,7 @@ def _meals(meal_plan: Any) -> List[Dict[str, Any]]:
     return meals
 
 
-def _check_day_count(meals: List[Dict[str, Any]], expected_days: int):
+def _check_day_count(meals: list[dict[str, Any]], expected_days: int):
     """Count distinct day labels ('Day 1', 'day 1 ' count as the same day)."""
     distinct_days = set()
     for meal in meals:
@@ -120,7 +121,7 @@ def _check_day_count(meals: List[Dict[str, Any]], expected_days: int):
     return passed, len(distinct_days)
 
 
-def _check_meal_types(meals: List[Dict[str, Any]], expected_types: List[str]):
+def _check_meal_types(meals: list[dict[str, Any]], expected_types: list[str]):
     """The set of meal types in the plan must equal the expected set exactly."""
     found_types = set()
     for meal in meals:
@@ -136,7 +137,7 @@ def _check_meal_types(meals: List[Dict[str, Any]], expected_types: List[str]):
     return passed, sorted(found_types)
 
 
-def _is_forbidden(text: str, forbidden_terms: List[str], exceptions: List[str]) -> bool:
+def _is_forbidden(text: str, forbidden_terms: list[str], exceptions: list[str]) -> bool:
     """True if `text` contains a forbidden term and no exception phrase."""
     for exception in exceptions:
         if exception in _norm(text):
@@ -147,8 +148,8 @@ def _is_forbidden(text: str, forbidden_terms: List[str], exceptions: List[str]) 
     return False
 
 
-def _check_forbidden(meals: List[Dict[str, Any]], forbidden_terms: List[str],
-                     exception_phrases: List[str]):
+def _check_forbidden(meals: list[dict[str, Any]], forbidden_terms: list[str],
+                     exception_phrases: list[str]):
     """No ingredient or meal name may contain a forbidden term (unless an exception applies)."""
     exceptions = [_norm(phrase) for phrase in exception_phrases]
 
@@ -164,7 +165,7 @@ def _check_forbidden(meals: List[Dict[str, Any]], forbidden_terms: List[str],
     return passed, sorted(hits)
 
 
-def _check_pantry_excluded(shopping_list: List[str] | None, pantry: List[str]):
+def _check_pantry_excluded(shopping_list: list[str] | None, pantry: list[str]):
     """No shopping-list entry may be something already in the pantry.
 
     Returns (passed, leaked, possible). Only leaked entries fail the check; possible ones
@@ -184,9 +185,9 @@ def _check_pantry_excluded(shopping_list: List[str] | None, pantry: List[str]):
     return passed, leaked, possible
 
 
-def score_run(case: Dict[str, Any], meal_plan: List[Dict[str, Any]] | None,
-              shopping_list: List[str] | None,
-              turns_used: int | None = None) -> Dict[str, Any]:
+def score_run(case: dict[str, Any], meal_plan: Any,
+              shopping_list: list[str] | None,
+              turns_used: int | None = None) -> dict[str, Any]:
     """Return {check_name: bool} plus details for every expectation in the case.
 
     Only the checks listed in the case's `expect` block are run. Every check fails when
@@ -194,8 +195,8 @@ def score_run(case: Dict[str, Any], meal_plan: List[Dict[str, Any]] | None,
     checks instead of raising.
     """
     expect = case.get("expect", {})
-    checks: Dict[str, bool] = {}
-    details: Dict[str, Any] = {}
+    checks: dict[str, bool] = {}
+    details: dict[str, Any] = {}
 
     meals = _meals(meal_plan)
     has_plan = len(meals) > 0
@@ -263,7 +264,7 @@ problems before you decide the verdict and score:
 JUDGE_FIELDS = ("diet_compliant", "matches_request", "coherent")
 
 
-def build_judge_messages(case: Dict[str, Any], meal_plan: List[Dict[str, Any]]) -> List[Dict[str, str]]:
+def build_judge_messages(case: dict[str, Any], meal_plan: list[dict[str, Any]]) -> list[dict[str, str]]:
     user_turns = "\n".join(f"- {t}" for t in case["turns"])
     extra = case.get("expect", {}).get("judge_criteria")
     content = (f"User messages:\n{user_turns}\n\n"
@@ -273,7 +274,7 @@ def build_judge_messages(case: Dict[str, Any], meal_plan: List[Dict[str, Any]]) 
     return [{"role": "system", "content": JUDGE_SYSTEM}, {"role": "user", "content": content}]
 
 
-def parse_judge_reply(reply: str) -> Dict[str, Any]:
+def parse_judge_reply(reply: str) -> dict[str, Any]:
     """Extract the judge's JSON verdict; return {'error': ...} if it can't be parsed."""
     # Gemma 4 writes its reasoning first, ending with <channel|>; the verdict comes after it.
     if "<channel|>" in reply:
@@ -294,8 +295,8 @@ def parse_judge_reply(reply: str) -> Dict[str, Any]:
     return verdict
 
 
-def judge_run(case: Dict[str, Any], meal_plan: List[Dict[str, Any]] | None,
-              generate_fn: Callable[[List[Dict[str, str]]], str]) -> Dict[str, Any]:
+def judge_run(case: dict[str, Any], meal_plan: list[dict[str, Any]] | None,
+              generate_fn: Callable[[list[dict[str, str]]], str]) -> dict[str, Any]:
     """Ask an LLM to grade the plan. generate_fn takes chat messages and returns the reply text."""
     if not meal_plan:
         return {"passed": False, "score": None, "issues": ["no meal plan"],
@@ -308,9 +309,9 @@ def judge_run(case: Dict[str, Any], meal_plan: List[Dict[str, Any]] | None,
 
 # ============ RUNNING ============
 
-def _worker(model_path: str, case: Dict[str, Any], q: mp.Queue,
+def _worker(model_path: str, case: dict[str, Any], q: mp.Queue,
             judge_model: str | None = None) -> None:
-    transcript: List[str] = []
+    transcript: list[str] = []
     turns_used = 0
     try:
         t0 = time.time()
@@ -370,8 +371,8 @@ def _worker(model_path: str, case: Dict[str, Any], q: mp.Queue,
                "transcript": transcript, "error": f"{type(e).__name__}: {e}"})
 
 
-def run_once(model_path: str, case: Dict[str, Any], timeout: int,
-             judge_model: str | None = None) -> Dict[str, Any]:
+def run_once(model_path: str, case: dict[str, Any], timeout: int,
+             judge_model: str | None = None) -> dict[str, Any]:
     q: mp.Queue = mp.Queue()
     p = mp.Process(target=_worker, args=(model_path, case, q, judge_model))
     p.start()
@@ -386,11 +387,11 @@ def run_once(model_path: str, case: Dict[str, Any], timeout: int,
         p.join()
 
 
-def _rate(values: List[bool]) -> float:
+def _rate(values: list[bool]) -> float:
     return round(sum(values) / len(values), 3) if values else 0.0
 
 
-def _possible_pantry_items(runs: List[Dict[str, Any]]) -> List[str]:
+def _possible_pantry_items(runs: list[dict[str, Any]]) -> list[str]:
     """Shopping-list entries that might be pantry items, collected across runs for review."""
     items = set()
     for run in runs:
@@ -399,7 +400,7 @@ def _possible_pantry_items(runs: List[Dict[str, Any]]) -> List[str]:
     return sorted(items)
 
 
-def _judge_summary(runs: List[Dict[str, Any]]) -> Dict[str, Any] | None:
+def _judge_summary(runs: list[dict[str, Any]]) -> dict[str, Any] | None:
     verdicts = [r["judge"] for r in runs if isinstance(r.get("judge"), dict)]
     if not verdicts:
         return None
@@ -413,7 +414,7 @@ def _judge_summary(runs: List[Dict[str, Any]]) -> Dict[str, Any] | None:
     }
 
 
-def category_summary(cases: List[Dict[str, Any]], runs: List[Dict[str, Any]]) -> Dict[str, Any]:
+def category_summary(cases: list[dict[str, Any]], runs: list[dict[str, Any]]) -> dict[str, Any]:
     """Pass rates per failure category, so you can see which kind of failure is most common.
 
     A case can have several categories, so one run can count towards more than one category.
@@ -423,7 +424,7 @@ def category_summary(cases: List[Dict[str, Any]], runs: List[Dict[str, Any]]) ->
     for case in cases:
         categories_by_case[case["id"]] = case.get("categories", [])
 
-    runs_by_category: Dict[str, List[Dict[str, Any]]] = {}
+    runs_by_category: dict[str, list[dict[str, Any]]] = {}
     for run in runs:
         for category in categories_by_case.get(run["case"], []):
             runs_by_category.setdefault(category, []).append(run)
@@ -445,19 +446,19 @@ def category_summary(cases: List[Dict[str, Any]], runs: List[Dict[str, Any]]) ->
     return summary
 
 
-def evaluate(model_path: str, cases: List[Dict[str, Any]], repeats: int = 3, timeout: int = 300,
-             output: str = DEFAULT_OUTPUT, judge_model: str | None = None) -> Dict[str, Any]:
-    runs = []
-    case_summaries = {}
+def evaluate(model_path: str, cases: list[dict[str, Any]], repeats: int = 3, timeout: int = 300,
+             output: str = DEFAULT_OUTPUT, judge_model: str | None = None) -> dict[str, Any]:
+    runs: list[dict[str, Any]] = []
+    case_summaries: dict[str, dict[str, Any]] = {}
 
     for case in cases:
-        case_runs = []
+        case_runs: list[dict[str, Any]] = []
         for i in range(max(1, repeats)):
             print(f"[{case['id']}] run {i + 1}/{repeats} ...", flush=True)
             result = run_once(model_path, case, timeout, judge_model)
             score = score_run(case, result.get("meal_plan"), result.get("shopping_list"),
                               result.get("turns_used"))
-            run = {"case": case["id"], "repeat": i + 1, **result, **score}
+            run: dict[str, Any] = {"case": case["id"], "repeat": i + 1, **result, **score}
             print(f"  passed={score['passed']} checks={score['checks']} error={result.get('error')}")
             if result.get("judge"):
                 j = result["judge"]
