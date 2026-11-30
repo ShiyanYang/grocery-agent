@@ -2,7 +2,6 @@ import json
 import logging
 import os
 from pathlib import Path
-from typing import List
 
 from agent.config import config
 
@@ -14,20 +13,20 @@ def _ensure_data_dir():
     """Ensure the folder that holds the pantry file exists."""
     Path(PANTRY_FILE).parent.mkdir(parents=True, exist_ok=True)
 
-def load_pantry() -> List[str]:
+def load_pantry() -> list[str]:
     """Load pantry items from JSON file."""
     try:
         _ensure_data_dir()
         if not os.path.exists(PANTRY_FILE):
             return []
-        
-        with open(PANTRY_FILE, "r") as f:
+
+        with open(PANTRY_FILE) as f:
             data = json.load(f)
-        
+
         if not isinstance(data, list):
             logger.warning("Pantry file format invalid, expected list")
             return []
-        
+
         return data
     except json.JSONDecodeError as e:
         logger.error(f"Failed to parse pantry file: {e}")
@@ -36,11 +35,11 @@ def load_pantry() -> List[str]:
         logger.error(f"Failed to load pantry: {e}")
         return []
 
-def save_pantry(items: List[str]) -> None:
+def save_pantry(items: list[str]) -> None:
     """Save pantry items to JSON file atomically."""
     if not isinstance(items, list):
         raise TypeError("Items must be a list")
-    
+
     try:
         _ensure_data_dir()
         # Write to temporary file first for atomicity
@@ -58,7 +57,7 @@ def add_item(item: str) -> None:
     """Add an item to the pantry."""
     if not isinstance(item, str) or not item.strip():
         raise ValueError("Item must be a non-empty string")
-    
+
     try:
         pantry = load_pantry()
         item = item.strip()
@@ -70,7 +69,7 @@ def add_item(item: str) -> None:
         logger.error(f"Failed to add item '{item}': {e}")
         raise
 
-def list_items() -> List[str]:
+def list_items() -> list[str]:
     """Get all items in the pantry."""
     return load_pantry()
 
@@ -78,7 +77,7 @@ def remove_item(item: str) -> str:
     """Remove an item from the pantry."""
     if not isinstance(item, str) or not item.strip():
         raise ValueError("Item must be a non-empty string")
-    
+
     try:
         pantry = load_pantry()
         item = item.strip()

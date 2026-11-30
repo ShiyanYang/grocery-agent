@@ -6,14 +6,14 @@ so the model can fix it.
 """
 import json
 import re
-from typing import Any, Dict, List, Set, Tuple
+from typing import Any
 
 from jsonschema import ValidationError, validate
 
 from agent.meal_types import find_meal_types, join_words
 
 # A meal plan: one dict per meal with "day", "meal_type", "meal_name" and "ingredients".
-MealPlan = List[Dict[str, Any]]
+MealPlan = list[dict[str, Any]]
 
 MEAL_PLAN_SCHEMA = {
     "type": "array",
@@ -44,8 +44,8 @@ PLAN_SHAPE_HELP = (
 )
 
 
-def check_meal_plan(content: str, requested_meal_types: Set[str] | None = None
-                    ) -> Tuple[MealPlan | None, str | None]:
+def check_meal_plan(content: str, requested_meal_types: set[str] | None = None
+                    ) -> tuple[MealPlan | None, str | None]:
     """Extract and validate a meal plan from a model reply.
 
     If requested_meal_types is given, a plan with any other meal type is rejected.
@@ -81,7 +81,7 @@ def check_meal_plan(content: str, requested_meal_types: Set[str] | None = None
     return plan, None
 
 
-def extra_meal_types(plan: MealPlan, requested_meal_types: Set[str]) -> List[str]:
+def extra_meal_types(plan: MealPlan, requested_meal_types: set[str]) -> list[str]:
     """Meal types in the plan that the user did not ask for, sorted.
 
     A label counts as the meal types named inside it: 'Afternoon Snack' is a snack, 'Supper' is dinner.

@@ -28,7 +28,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 
 class Config:
     """Base configuration with sensible defaults."""
-    
+
     # ============ LLM Settings ============
     # MLX loads local model directories, not individual GGUF files.
     MODEL_PATH = os.getenv("MODEL_PATH", "./models/llama-3-8b-instruct-mlx")
@@ -44,19 +44,19 @@ class Config:
     # ============ Meal Plan Rules ============
     # How many times the agent sends an invalid meal plan back to the model for correction.
     MAX_REPAIR_ATTEMPTS = int(os.getenv("MAX_REPAIR_ATTEMPTS", "2"))
-    
+
     # ============ Data Storage Settings ============
     PANTRY_FILE = os.getenv("PANTRY_FILE", str(REPO_ROOT / "data" / "pantry.json"))
     MEMORY_FILE = os.getenv("MEMORY_FILE", str(REPO_ROOT / "memory" / "conversation.json"))
-    
+
     # ============ Logging Settings ============
     LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO")
     LOG_FORMAT = "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
-    
+
     # ============ Application Settings ============
     APP_NAME = "Grocery Agent"
     APP_VERSION = "1.0.0"
-    
+
     @classmethod
     def validate(cls) -> bool:
         """Validate the local MLX model directory."""
@@ -70,13 +70,13 @@ class Config:
             raise FileNotFoundError(f"Missing MLX model config: {model_path / 'config.json'}")
         if not list(model_path.glob("model*.safetensors")):
             raise FileNotFoundError(f"Missing MLX safetensors weights in: {model_path}")
-        
+
         # Ensure directories exist
         Path(cls.PANTRY_FILE).parent.mkdir(parents=True, exist_ok=True)
         Path(cls.MEMORY_FILE).parent.mkdir(parents=True, exist_ok=True)
-        
+
         return True
-    
+
     @classmethod
     def to_dict(cls) -> dict:
         """Return config as dictionary (for logging/debugging)."""
@@ -106,14 +106,14 @@ class TestingConfig(Config):
 def get_config() -> Config:
     """
     Get appropriate configuration based on environment.
-    
+
     Environment variable: ENV
     - "production" → ProductionConfig
     - "testing" → TestingConfig
     - default → DevelopmentConfig
     """
     env = os.getenv("ENV", "development").lower()
-    
+
     configs = {
         "production": ProductionConfig,
         "prod": ProductionConfig,
@@ -122,7 +122,7 @@ def get_config() -> Config:
         "development": DevelopmentConfig,
         "dev": DevelopmentConfig,
     }
-    
+
     config_class = configs.get(env, DevelopmentConfig)
     return config_class()
 

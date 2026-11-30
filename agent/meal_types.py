@@ -6,7 +6,6 @@ Example:
     ['breakfast', 'dinner']
 """
 import re
-from typing import List, Set, Tuple
 
 # Meal types the agent looks for in what the user says and in a plan's meal_type labels.
 MEAL_TYPES = ["breakfast", "brunch", "lunch", "dinner", "snack", "dessert"]
@@ -24,7 +23,7 @@ REPLACING_WORDS = ["only", "instead"]
 ADDING_WORDS = ["too", "also", "plus", "as well"]
 
 
-def _contains_word(text: str, words: List[str]) -> bool:
+def _contains_word(text: str, words: list[str]) -> bool:
     for word in words:
         if re.search(rf"\b{word}\b", text, re.IGNORECASE):
             return True
@@ -46,7 +45,7 @@ def _is_negated(text: str, position: int) -> bool:
     return False
 
 
-def _find_meal_words(text: str) -> List[Tuple[str, bool]]:
+def _find_meal_words(text: str) -> list[tuple[str, bool]]:
     """Each meal word in text as (meal type, negated), e.g. 'Supper, no snacks' -> [('dinner', False), ('snack', True)].
 
     Plurals count ('snacks', 'lunches') and aliases map to their meal type ('supper' -> 'dinner').
@@ -59,7 +58,7 @@ def _find_meal_words(text: str) -> List[Tuple[str, bool]]:
     return found
 
 
-def find_meal_types(text: str) -> Set[str]:
+def find_meal_types(text: str) -> set[str]:
     """The meal types asked for in text, e.g. 'Only breakfast and dinner, no lunch.' -> {'breakfast', 'dinner'}."""
     found = set()
     for meal_type, negated in _find_meal_words(text):
@@ -68,7 +67,7 @@ def find_meal_types(text: str) -> Set[str]:
     return found
 
 
-def find_refused_meal_types(text: str) -> Set[str]:
+def find_refused_meal_types(text: str) -> set[str]:
     """The meal types refused in text, e.g. 'Everything except lunch.' -> {'lunch'}."""
     found = set()
     for meal_type, negated in _find_meal_words(text):
@@ -77,7 +76,7 @@ def find_refused_meal_types(text: str) -> Set[str]:
     return found
 
 
-def update_requested_meal_types(requested: Set[str], user_message: str) -> Set[str]:
+def update_requested_meal_types(requested: set[str], user_message: str) -> set[str]:
     """The meal types plans are checked against after the user sends user_message.
 
     An empty set means "not sure", and then plans are not checked: a missed extra meal is better
@@ -100,7 +99,7 @@ def update_requested_meal_types(requested: Set[str], user_message: str) -> Set[s
     return (earlier | named) - refused
 
 
-def join_words(words: List[str]) -> str:
+def join_words(words: list[str]) -> str:
     """['lunch'] -> 'lunch'; ['breakfast', 'dinner'] -> 'breakfast and dinner'; three -> 'a, b and c'."""
     if len(words) == 1:
         return words[0]

@@ -3,7 +3,6 @@ import json
 import logging
 import os
 from pathlib import Path
-from typing import List
 
 from agent.config import config
 
@@ -15,7 +14,7 @@ class Memory:
     def __init__(self, storage_file: str = config.MEMORY_FILE):
         """Initialize memory with optional file persistence."""
         self.storage_file = storage_file
-        self.items: List[str] = []
+        self.items: list[str] = []
         self._load_from_file()
 
     def _ensure_storage_dir(self):
@@ -27,7 +26,7 @@ class Memory:
         try:
             self._ensure_storage_dir()
             if os.path.exists(self.storage_file):
-                with open(self.storage_file, "r") as f:
+                with open(self.storage_file) as f:
                     data = json.load(f)
                     if isinstance(data, list):
                         self.items = data
@@ -50,7 +49,7 @@ class Memory:
         if not isinstance(item, str):
             logger.warning(f"Memory item must be string, got {type(item).__name__}")
             return False
-        
+
         if item not in self.items:
             self.items.append(item)
             self._save_to_file()  # ← Save after adding!
@@ -80,11 +79,11 @@ class Memory:
         self.items = []
         self._save_to_file()
         logger.info("Memory cleaned")
-    
+
     def __len__(self) -> int:
         """Return number of items in memory."""
         return len(self.items)
-    
+
     def __repr__(self) -> str:
         """String representation of memory."""
         return f"Memory({len(self.items)} items)"

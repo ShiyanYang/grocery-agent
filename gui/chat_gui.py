@@ -869,7 +869,7 @@ class GroceryAgentChatGUI:
         """[(day, [(meal, to_buy), ...]), ...] in the order the days appear."""
         days = []
         meals_for_day = {}
-        for meal, to_buy in zip(meal_plan, to_buy_per_meal):
+        for meal, to_buy in zip(meal_plan, to_buy_per_meal, strict=True):
             day = str(meal.get("day", "")) or "Your meals"
             if day not in meals_for_day:
                 meals_for_day[day] = []
@@ -884,7 +884,7 @@ class GroceryAgentChatGUI:
     def build_meal_plan_cards(self, parent, meal_plan, to_buy_per_meal, pantry_used_per_meal):
         # Each meal travels with its own "to buy" and "from your kitchen" lists.
         extras_per_meal = []
-        for to_buy, pantry_used in zip(to_buy_per_meal, pantry_used_per_meal):
+        for to_buy, pantry_used in zip(to_buy_per_meal, pantry_used_per_meal, strict=True):
             extras_per_meal.append((to_buy, pantry_used))
 
         cards = tk.Frame(parent, bg=BG_CARD)

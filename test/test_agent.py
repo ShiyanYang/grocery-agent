@@ -48,10 +48,10 @@ def test_generate_shopping_list_basic_workflow(agent):
         },
     ]
     pantry = ["salt"]
-    
+
     with patch("agent.core.list_items", return_value=pantry):
         result = agent.generate_shopping_list(meal_plan)
-        
+
         assert "eggs" in result
         assert "cheese" in result
         assert "salt" not in result  # Already in pantry
@@ -74,7 +74,7 @@ def test_generate_shopping_list_empty_meal_plan(agent):
 def test_generate_shopping_list_pantry_search_fails(agent):
     """Test shopping list generation when pantry search fails (graceful fallback)."""
     meal_plan = [{"ingredients": ["eggs"]}]
-    
+
     with patch("agent.core.list_items", side_effect=Exception("File error")):
         result = agent.generate_shopping_list(meal_plan)
         # Should treat failed pantry as empty and include all ingredients
@@ -92,9 +92,9 @@ def test_filter_removes_pantry_items(agent):
     """Test filtering removes items already in pantry."""
     ingredients = ["eggs", "tomato", "salt"]
     pantry = ["tomato", "salt"]
-    
+
     result = _filter(ingredients, pantry)
-    
+
     assert "eggs" in result
     assert "tomato" not in result
     assert "salt" not in result
@@ -104,9 +104,9 @@ def test_filter_handles_case_insensitivity(agent):
     """Test filtering is case-insensitive (easy to break)."""
     ingredients = ["Eggs", "TOMATO", "Salt"]
     pantry = ["tomato", "SALT"]
-    
+
     result = _filter(ingredients, pantry)
-    
+
     assert len(result) == 1
     assert result[0].lower() == "eggs"
 
@@ -115,9 +115,9 @@ def test_filter_deduplicates_ingredients(agent):
     """Test filtering removes duplicate ingredients."""
     ingredients = ["eggs", "eggs", "Eggs", "tomato", "TOMATO"]
     pantry = []
-    
+
     result = _filter(ingredients, pantry)
-    
+
     assert len(result) == 2  # eggs (1x) and tomato (1x)
 
 
@@ -125,9 +125,9 @@ def test_filter_handles_whitespace(agent):
     """Test filtering handles whitespace in ingredients and pantry."""
     ingredients = ["eggs", "  tomato  ", "salt "]
     pantry = [" TOMATO ", "salt"]
-    
+
     result = _filter(ingredients, pantry)
-    
+
     assert len(result) == 1
     assert result[0].lower() == "eggs"
 
@@ -135,9 +135,9 @@ def test_filter_handles_whitespace(agent):
 def test_filter_with_none_pantry(agent):
     """Test filtering treats None pantry as empty."""
     ingredients = ["eggs", "tomato"]
-    
+
     result = _filter(ingredients, None)
-    
+
     assert len(result) == 2
 
 
@@ -169,10 +169,10 @@ def test_generate_shopping_list_multi_day_meals(agent):
         },
     ]
     pantry = ["oil"]
-    
+
     with patch("agent.core.list_items", return_value=pantry):
         result = agent.generate_shopping_list(meal_plan)
-        
+
         # Should have: eggs, tomato, pasta, bread, butter (but NOT oil)
         assert len(result) == 5
         assert set(r.lower() for r in result) == {"eggs", "tomato", "pasta", "bread", "butter"}
@@ -187,7 +187,7 @@ def test_all_ingredients_in_pantry(agent):
         },
     ]
     pantry = ["eggs", "salt", "oil"]
-    
+
     with patch("agent.core.list_items", return_value=pantry):
         result = agent.generate_shopping_list(meal_plan)
         assert result == []
@@ -239,10 +239,10 @@ def test_generate_shopping_list_handles_missing_ingredients_field(agent):
         {"day": "Day 1", "meal_name": "Salad", "ingredients": ["tomato", "lettuce"]},
     ]
     pantry = []
-    
+
     with patch("agent.core.list_items", return_value=pantry):
         result = agent.generate_shopping_list(meal_plan)
-        
+
         # Should only include ingredients from second meal
         assert set(r.lower() for r in result) == {"tomato", "lettuce"}
 

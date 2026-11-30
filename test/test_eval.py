@@ -8,6 +8,7 @@ import pytest
 from agent.core import Agent
 from evals.eval import (
     DEFAULT_CASES,
+    _pantry_match,
     category_summary,
     judge_run,
     load_cases,
@@ -299,8 +300,6 @@ def test_generic_or_different_items_are_not_pantry_leaks(shopping_item, pantry_i
 
 
 # ============ THREE-WAY PANTRY CHECK ============
-
-from evals.eval import _pantry_match
 
 
 @pytest.mark.parametrize("item,pantry_item,expected", [

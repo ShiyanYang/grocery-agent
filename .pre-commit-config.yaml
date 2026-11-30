@@ -1,0 +1,9 @@
+# Runs Ruff on the files in each commit. Set up once per clone:
+#   pip install -r requirements-dev.txt && pre-commit install
+# Ruff reads its rules from pyproject.toml.
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.6
+    hooks:
+      - id: ruff-check
+        args: [--fix]
