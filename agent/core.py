@@ -71,7 +71,12 @@ class Agent:
     def get_model(cls, model_path: str) -> Any:
         """Load a model once per path and reuse it across agent instances."""
         if model_path not in cls._model_cache:
-            cls._model_cache[model_path] = load(model_path)
+            # mlx_lm's load() is typed to return (model, tokenizer) or (model, tokenizer, config).
+            # Without return_config it is always the first, so keep the first two items.
+            loaded = load(model_path)
+            model = loaded[0]
+            tokenizer = loaded[1]
+            cls._model_cache[model_path] = (model, tokenizer)
         return cls._model_cache[model_path]
 
     def __init__(self, model_path: str):

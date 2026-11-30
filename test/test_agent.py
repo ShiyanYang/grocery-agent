@@ -273,6 +273,7 @@ def test_nested_plan_gets_shape_feedback_not_json_error(agent):
                                                      "ingredients": ["tofu", "rice"]}]}])
     plan, feedback = check_meal_plan("Here is your plan: " + nested)
     assert plan is None
+    assert feedback is not None
     assert "not valid JSON" not in feedback
     assert "does not match the schema" in feedback
     assert "one flat list" in feedback
@@ -288,6 +289,7 @@ def test_cut_off_plan_gets_json_feedback(agent):
     cut_off = json.dumps(FLAT_PLAN * 3)[:-30]
     plan, feedback = check_meal_plan(cut_off)
     assert plan is None
+    assert feedback is not None
     assert "not valid JSON" in feedback
 
 
@@ -383,6 +385,7 @@ def test_plan_with_extra_meal_type_gets_specific_feedback(agent):
     reply = json.dumps(BREAKFAST_LUNCH_DINNER)
     plan, feedback = check_meal_plan(reply, {"breakfast", "dinner"})
     assert plan is None
+    assert feedback is not None
     assert "Remove lunch; I asked only for breakfast and dinner." in feedback
 
 
@@ -450,6 +453,7 @@ def test_requested_dessert_is_accepted_and_unrequested_dessert_is_flagged(agent)
     plan = [_meal("dinner"), _meal("Dessert")]
     assert check_meal_plan(json.dumps(plan), {"dinner", "dessert"}) == (plan, None)
     _, feedback = check_meal_plan(json.dumps(plan), {"dinner"})
+    assert feedback is not None
     assert "Remove dessert; I asked only for dinner." in feedback
 
 

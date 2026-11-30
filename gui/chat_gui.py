@@ -621,11 +621,12 @@ class GroceryAgentChatGUI:
             self.show_pantry_status("Type the new name first.", is_problem=True)
             return
         items = load_pantry()
-        if self.editing_index >= len(items):
+        index = self.editing_index
+        if index is None or index >= len(items):
             self.stop_editing_pantry_item()
             return
-        old_name = items[self.editing_index]
-        items[self.editing_index] = new_name
+        old_name = items[index]
+        items[index] = new_name
         self.save_pantry_items(items, f"✓ Changed {old_name} to {new_name}")
 
     def remove_pantry_item(self, index):
@@ -700,12 +701,13 @@ class GroceryAgentChatGUI:
         if self.animation_timer is not None:
             self.root.after_cancel(self.animation_timer)
             self.animation_timer = None
-        self.thinking_row.destroy()
+        if self.thinking_row is not None:
+            self.thinking_row.destroy()
         self.thinking_row = None
         self.thinking_text = None
 
     def animate(self):
-        if not self.animation_running:
+        if not self.animation_running or self.thinking_text is None:
             return
         food = THINKING_FRAMES[(self.animation_step // 3) % len(THINKING_FRAMES)]
         dots = THINKING_DOTS[self.animation_step % len(THINKING_DOTS)]
@@ -972,11 +974,12 @@ class GroceryAgentChatGUI:
         label = tk.Label(card, text=f"☐   {item}", font=BODY_FONT, fg=TEXT_MAIN,
                          bg="#FFFFFF", anchor="w", cursor="hand2", pady=3)
         label.pack(fill="x")
-        label.ticked = False
+        ticked = False
 
         def toggle(_event=None):
-            label.ticked = not label.ticked
-            if label.ticked:
+            nonlocal ticked
+            ticked = not ticked
+            if ticked:
                 label.config(text=f"☑   {item}", fg=TEXT_MUTED,
                              font=(BODY_FONT[0], BODY_FONT[1], "overstrike"))
             else:

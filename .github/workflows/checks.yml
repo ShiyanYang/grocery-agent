@@ -27,8 +27,6 @@ jobs:
         run: ruff check .
 
       - name: Type check (ty)
-        # Report-only until the existing type errors are fixed; then remove this line.
-        continue-on-error: true
         run: ty check
 
       - name: Tests

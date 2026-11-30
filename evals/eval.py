@@ -185,7 +185,7 @@ def _check_pantry_excluded(shopping_list: list[str] | None, pantry: list[str]):
     return passed, leaked, possible
 
 
-def score_run(case: dict[str, Any], meal_plan: list[dict[str, Any]] | None,
+def score_run(case: dict[str, Any], meal_plan: Any,
               shopping_list: list[str] | None,
               turns_used: int | None = None) -> dict[str, Any]:
     """Return {check_name: bool} plus details for every expectation in the case.
@@ -448,17 +448,17 @@ def category_summary(cases: list[dict[str, Any]], runs: list[dict[str, Any]]) ->
 
 def evaluate(model_path: str, cases: list[dict[str, Any]], repeats: int = 3, timeout: int = 300,
              output: str = DEFAULT_OUTPUT, judge_model: str | None = None) -> dict[str, Any]:
-    runs = []
-    case_summaries = {}
+    runs: list[dict[str, Any]] = []
+    case_summaries: dict[str, dict[str, Any]] = {}
 
     for case in cases:
-        case_runs = []
+        case_runs: list[dict[str, Any]] = []
         for i in range(max(1, repeats)):
             print(f"[{case['id']}] run {i + 1}/{repeats} ...", flush=True)
             result = run_once(model_path, case, timeout, judge_model)
             score = score_run(case, result.get("meal_plan"), result.get("shopping_list"),
                               result.get("turns_used"))
-            run = {"case": case["id"], "repeat": i + 1, **result, **score}
+            run: dict[str, Any] = {"case": case["id"], "repeat": i + 1, **result, **score}
             print(f"  passed={score['passed']} checks={score['checks']} error={result.get('error')}")
             if result.get("judge"):
                 j = result["judge"]
