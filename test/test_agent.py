@@ -71,8 +71,8 @@ def test_generate_shopping_list_empty_meal_plan(agent):
         assert result == []
 
 
-def test_generate_shopping_list_pantry_search_fails(agent):
-    """Test shopping list generation when pantry search fails (graceful fallback)."""
+def test_generate_shopping_list_pantry_read_fails(agent):
+    """Test shopping list generation when reading the pantry fails (graceful fallback)."""
     meal_plan = [{"ingredients": ["eggs"]}]
 
     with patch("agent.core.list_items", side_effect=Exception("File error")):
@@ -222,13 +222,13 @@ def test_filter_ignores_blank_pantry_entries(agent):
     assert _filter(["eggs"], ["", "  "]) == ["eggs"]
 
 
-def test_pantry_search_reads_disk_each_time(agent):
-    """The pantry may change between calls, so each search reads it again."""
+def test_get_pantry_items_reads_disk_each_time(agent):
+    """The pantry may change between calls, so each call reads it again."""
     pantry_items = ["tomato", "salt"]
 
     with patch("agent.core.list_items", return_value=pantry_items) as mock_list:
-        assert agent.search_pantry() == pantry_items
-        assert agent.search_pantry() == pantry_items
+        assert agent.get_pantry_items() == pantry_items
+        assert agent.get_pantry_items() == pantry_items
         assert mock_list.call_count == 2
 
 

@@ -67,7 +67,7 @@ EMOJI_FONT = ("Helvetica", 22)
 # ----------------------------------------------------------------------
 # Reading the agent's messages.
 # ----------------------------------------------------------------------
-# The agent prefixes model replies with this (see Agent._ask in agent/core.py).
+# The agent prefixes model replies with this (see Agent._reply in agent/core.py).
 ANSWER_PREFIX = "Answer:"
 
 # A model reply that contains a meal plan: a JSON list of objects (same check as
@@ -1042,7 +1042,7 @@ class GroceryAgentChatGUI:
             )
             if meal_plan:
                 self.events.put(("status", "Building shopping list"))
-                pantry_list = self.agent.search_pantry()
+                pantry_list = self.agent.get_pantry_items()
 
                 # What to buy for each meal, using the agent's own pantry filter.
                 to_buy_per_meal = []

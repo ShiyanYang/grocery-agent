@@ -101,12 +101,12 @@ class Agent:
             sampler=make_sampler(temp=temperature),
         ).strip()
 
-    def search_pantry(self) -> list[str]:
+    def get_pantry_items(self) -> list[str]:
         """The pantry items on disk, or an empty list if they can't be read."""
         try:
             return list_items() or []
         except Exception as e:
-            logger.error(f"Failed to search pantry: {e}")
+            logger.error(f"Failed to read pantry: {e}")
             return []
 
     def generate_meal_plan(self, input_fn: Callable[[str], str] | None = None,
@@ -122,7 +122,7 @@ class Agent:
         input_fn = input_fn or input
         output_fn = output_fn or print
         if pantry_list is None:
-            pantry_list = self.search_pantry()
+            pantry_list = self.get_pantry_items()
 
         messages = [{"role": "system", "content": build_system_prompt(pantry_list)}]
         # Meal types the user has named so far. Built from the user's own messages only: repair
@@ -156,7 +156,7 @@ class Agent:
         Returns the valid plan, or None if the reply was not a plan (e.g. a follow-up question)
         or the plan was still broken after config.MAX_REPAIR_ATTEMPTS fixes.
         """
-        content = self._ask(messages, output_fn)
+        content = self._reply(messages, output_fn)
         plan, feedback = check_meal_plan(content, requested_meal_types)
 
         attempts = 0
@@ -165,14 +165,14 @@ class Agent:
             output_fn(f"Meal plan rejected, asking for a fix "
                       f"(attempt {attempts}/{config.MAX_REPAIR_ATTEMPTS}): {feedback}")
             messages.append({"role": "user", "content": feedback})
-            content = self._ask(messages, output_fn)
+            content = self._reply(messages, output_fn)
             plan, feedback = check_meal_plan(content, requested_meal_types)
 
         if feedback:
             output_fn(f"Could not get a valid meal plan after {attempts} correction attempt(s): {feedback}")
         return plan
 
-    def _ask(self, messages: list[dict[str, str]], output_fn: Callable[[str], None]) -> str:
+    def _reply(self, messages: list[dict[str, str]], output_fn: Callable[[str], None]) -> str:
         """Generate the assistant's next reply, show it, and record it in history and memory."""
         try:
             content = self.generate_text(messages)
@@ -194,7 +194,7 @@ class Agent:
             logger.warning("No meal plan provided")
             return []
         if pantry_list is None:
-            pantry_list = self.search_pantry()
+            pantry_list = self.get_pantry_items()
 
         shopping_list = build_shopping_list(meal_plan, pantry_list)
         if shopping_list:
