@@ -1,4 +1,4 @@
-from chat_gui import run_gui
+from gui.chat_gui import run_gui
 
 
 if __name__ == "__main__":

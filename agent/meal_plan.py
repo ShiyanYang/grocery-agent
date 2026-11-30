@@ -10,7 +10,7 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 
 from jsonschema import ValidationError, validate
 
-from meal_types import find_meal_types, join_words
+from agent.meal_types import find_meal_types, join_words
 
 # A meal plan: one dict per meal with "day", "meal_type", "meal_name" and "ingredients".
 MealPlan = List[Dict[str, Any]]

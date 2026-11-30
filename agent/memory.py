@@ -5,20 +5,22 @@ import logging
 from typing import List, Optional
 from pathlib import Path
 
+from agent.config import config
+
 logger = logging.getLogger(__name__)
 
 class Memory:
     """Persistent memory storage for agent conversations."""
 
-    def __init__(self, storage_file: str = "memory/conversation.json"):
+    def __init__(self, storage_file: str = config.MEMORY_FILE):
         """Initialize memory with optional file persistence."""
         self.storage_file = storage_file
         self.items: List[str] = []
         self._load_from_file()
 
     def _ensure_storage_dir(self):
-        """Ensure memory directory exists."""
-        Path("memory").mkdir(exist_ok=True)
+        """Ensure the folder that holds the memory file exists."""
+        Path(self.storage_file).parent.mkdir(parents=True, exist_ok=True)
 
     def _load_from_file(self):
         """Load memory from persistent storage."""

@@ -22,9 +22,9 @@ import tkinter as tk
 from datetime import datetime
 from tkinter import ttk
 
-from config import config
-from ingredient_match import pantry_match
-from pantry import load_pantry, save_pantry
+from agent.config import config
+from agent.ingredient_match import pantry_match
+from agent.pantry import load_pantry, save_pantry
 
 logger = logging.getLogger(__name__)
 
@@ -67,11 +67,11 @@ EMOJI_FONT = ("Helvetica", 22)
 # ----------------------------------------------------------------------
 # Reading the agent's messages.
 # ----------------------------------------------------------------------
-# The agent prefixes model replies with this (see Agent._ask in agent.py).
+# The agent prefixes model replies with this (see Agent._ask in agent/core.py).
 ANSWER_PREFIX = "Answer:"
 
 # A model reply that contains a meal plan: a JSON list of objects (same check as
-# check_meal_plan in meal_plan.py). The plan itself is shown as cards, not as JSON.
+# check_meal_plan in agent/meal_plan.py). The plan itself is shown as cards, not as JSON.
 PLAN_START = re.compile(r"\[\s*\{")
 
 # Behind-the-scenes agent messages, turned into friendly words (or hidden).
@@ -1028,7 +1028,7 @@ class GroceryAgentChatGUI:
         try:
             if self.agent is None:
                 self.events.put(("status", "Loading model"))
-                from agent import Agent
+                from agent.core import Agent
 
                 config.validate()
                 self.agent = Agent(config.MODEL_PATH)

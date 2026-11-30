@@ -207,7 +207,7 @@ git checkout -b feature/your-feature-name
 ### 6. Test Your Changes
 ```bash
 # Test import
-python -c "from agent import Agent; print('✅ Import successful')"
+python -c "from agent.core import Agent; print('✅ Import successful')"
 
 # Run the app
 python main.py
@@ -216,7 +216,7 @@ python main.py
 python app.py
 
 # Run evaluation (if applicable)
-python eval.py
+python -m evals.eval
 ```
 
 ### 7. Commit and Push
@@ -240,7 +240,7 @@ If adding new features, include tests:
 ```python
 # tests/test_pantry.py
 import pytest
-from pantry import add_item, remove_item, list_items
+from agent.pantry import add_item, remove_item, list_items
 
 def test_add_item():
     """Test adding an item to pantry."""
@@ -267,7 +267,7 @@ pytest
 pytest --cov=. --cov-report=html
 
 # Run specific test file
-pytest tests/test_pantry.py
+pytest test/test_agent.py
 ```
 
 ## Documentation

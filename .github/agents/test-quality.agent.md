@@ -10,7 +10,7 @@ You are a specialist at **writing production-grade unit tests and improving code
 ## Domain Knowledge
 - **Project**: Grocery Agent (meal planning + shopping list generation AI)
 - **Tech Stack**: Python 3.8+, Llama LLM, pytest, JSON persistence
-- **Core Modules**: `agent.py` (Llama integration), `pantry.py` (inventory), `memory.py` (conversation history), `app.py` (CLI)
+- **Core Modules**: `agent/core.py` (Llama integration), `agent/pantry.py` (inventory), `agent/memory.py` (conversation history), `app.py` (CLI)
 - **Testing Framework**: pytest (use `pytest`, `pytest.mark.parametrize`, fixtures)
 - **Key Challenge**: Testing LLM behavior with mock objects to avoid model loading in tests
 
@@ -37,7 +37,7 @@ You are a specialist at **writing production-grade unit tests and improving code
   ```python
   import pytest
   from unittest.mock import Mock, patch, MagicMock
-  from agent import Agent
+  from agent.core import Agent
   
   @pytest.fixture
   def mock_llama():

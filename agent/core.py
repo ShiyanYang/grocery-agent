@@ -1,5 +1,5 @@
 """
-agent.py - the meal-planning chat with the model, and the shopping list that follows it.
+core.py - the meal-planning chat with the model, and the shopping list that follows it.
 
 The text rules live in their own modules:
     meal_types.py     which meals the user asked for
@@ -12,12 +12,12 @@ from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 from mlx_lm import generate, load
 from mlx_lm.sample_utils import make_sampler
 
-from config import config
-from meal_plan import MealPlan, check_meal_plan
-from meal_types import update_requested_meal_types
-from memory import Memory
-from pantry import list_items
-from shopping_list import build_shopping_list
+from agent.config import config
+from agent.meal_plan import MealPlan, check_meal_plan
+from agent.meal_types import update_requested_meal_types
+from agent.memory import Memory
+from agent.pantry import list_items
+from agent.shopping_list import build_shopping_list
 
 logger = logging.getLogger(__name__)
 

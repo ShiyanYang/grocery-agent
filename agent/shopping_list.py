@@ -5,8 +5,8 @@ Every ingredient in the plan is listed once, leaving out what is already in the 
 """
 from typing import List, Optional
 
-from ingredient_match import normalize, pantry_match
-from meal_plan import MealPlan
+from agent.ingredient_match import normalize, pantry_match
+from agent.meal_plan import MealPlan
 
 
 def build_shopping_list(meal_plan: MealPlan, pantry_list: Optional[List[str]]) -> List[str]:

@@ -1,5 +1,5 @@
-from agent import Agent
-from config import config, logger
+from agent.core import Agent
+from agent.config import config, logger
 import sys
 import os
 

@@ -23,7 +23,7 @@ mlx_lm.convert --hf-path meta-llama/Meta-Llama-3-8B-Instruct \
   --mlx-path models/llama-3-8b-instruct-mlx -q --q-bits 8
 ```
 
-Settings (model path, temperature, file locations) live in `config.py` and can be overridden with
+Settings (model path, temperature, file locations) live in `agent/config.py` and can be overridden with
 environment variables or a `.env` file (see `.env.example`).
 
 ## Usage
@@ -37,20 +37,24 @@ python app.py       # manage the pantry: list, add <item>, remove <item>, help, 
 ## Project structure
 
 ```
-agent.py          # LLM agent: system prompt, meal-plan conversation and self-repair loop
-meal_types.py     # which meals the user asked for or refused, from their messages
-meal_plan.py      # find a meal plan in a model reply and check it (schema, extra meals)
-shopping_list.py  # turn a meal plan into what to buy, leaving out pantry items
-ingredient_match.py  # pantry matching rules shared by the shopping list and the eval
-pantry.py         # pantry storage (data/pantry.json)
-memory.py         # conversation history (memory/conversation.json)
-config.py         # settings with env-var overrides
-main.py, app.py   # CLI entry points (meal planner, pantry manager)
-chat_gui.py       # Tkinter GUI for the meal planner (run via run_gui.py)
-eval.py           # evaluation harness
-eval_data/        # golden eval cases (JSONL), each tagged with failure categories
-FAILURE_TAXONOMY.md  # failure categories the eval cases target, and grader errors
-test/             # unit tests (pytest)
+agent/
+  core.py           # LLM agent: system prompt, meal-plan conversation and self-repair loop
+  meal_types.py     # which meals the user asked for or refused, from their messages
+  meal_plan.py      # find a meal plan in a model reply and check it (schema, extra meals)
+  shopping_list.py  # turn a meal plan into what to buy, leaving out pantry items
+  ingredient_match.py  # pantry matching rules shared by the shopping list and the eval
+  pantry.py         # pantry storage (data/pantry.json)
+  memory.py         # conversation history (memory/conversation.json)
+  config.py         # settings with env-var overrides
+gui/chat_gui.py     # Tkinter GUI for the meal planner (run via run_gui.py)
+evals/
+  eval.py           # evaluation harness
+  data/             # golden eval cases (JSONL), each tagged with failure categories
+  results/          # eval run outputs (only eval_results.json is committed)
+main.py, app.py     # CLI entry points (meal planner, pantry manager)
+run_gui.py          # GUI entry point
+FAILURE_TAXONOMY.md # failure categories the eval cases target, and grader errors
+test/               # unit tests (pytest)
 ```
 
 ## Testing & evaluation
@@ -59,9 +63,9 @@ test/             # unit tests (pytest)
 pip install -r requirements-dev.txt   # once, adds pytest
 pytest test/                      # unit tests (no model needed), with a live progress bar
 pytest test/ -v                   # same, listing each test by name
-python eval.py                    # run the agent on eval_data/meal_plan_cases.jsonl, graded by rules + LLM judge
-python eval.py --no-judge         # rule checks only (faster)
-python eval.py --category conversation   # only the cases tagged with one failure category
+python -m evals.eval              # run the agent on evals/data/meal_plan_cases.jsonl, graded by rules + LLM judge
+python -m evals.eval --no-judge   # rule checks only (faster)
+python -m evals.eval --category conversation   # only the cases tagged with one failure category
 ```
 
 The judge is Gemma 4 E4B (`models/gemma-4-e4b-it-4bit`, set by `JUDGE_MODEL_PATH`). Download it with
@@ -71,11 +75,12 @@ plans it agreed with the human verdict 35 times (Llama 3 8B: 29), but it takes ~
 Each eval case runs several times and is scored with rule checks: day count, meal types,
 forbidden ingredients, and pantry items leaking into the shopping list. Shopping items that might be pantry
 items (e.g. `brown rice` vs pantry `rice`) don't fail the run; they're listed under `possible_pantry_items`
-for review. Words that never change an item are in `SAME_ITEM_QUALIFIERS` in `ingredient_match.py`. The LLM judge additionally
+for review. Words that never change an item are in `SAME_ITEM_QUALIFIERS` in `agent/ingredient_match.py`. The LLM judge additionally
 grades diet compliance (including implied ingredients), whether the plan matches the request, and whether
-the meals make sense. Results are saved to `eval_results.json`.
+the meals make sense. Each run saves its results to `evals/results/latest.json` (not committed). To update
+the results below, copy a full run (all cases, with the judge) to `evals/results/eval_results.json`.
 
-The judge prompt (`JUDGE_SYSTEM` in `eval.py`) follows the
+The judge prompt (`JUDGE_SYSTEM` in `evals/eval.py`) follows the
 [Hugging Face LLM-as-a-judge guide](https://huggingface.co/learn/cookbook/llm_judge):
 - It uses a small 1–5 score with a description for every level, not a wide or unexplained scale.
 - The judge lists `issues` before giving its verdict and score, so it looks for problems before it decides.
@@ -83,7 +88,7 @@ The judge prompt (`JUDGE_SYSTEM` in `eval.py`) follows the
 
 ### Latest results
 
-Agent: Llama 3 8B (MLX), temperature 0.7. Judge: Gemma 4 E4B. 19 cases × 3 runs (`eval_results.json`).
+Agent: Llama 3 8B (MLX), temperature 0.7. Judge: Gemma 4 E4B. 19 cases × 3 runs (`evals/results/eval_results.json`).
 
 **By failure category.** A case can have several categories (see [FAILURE_TAXONOMY.md](FAILURE_TAXONOMY.md)).
 
@@ -132,7 +137,7 @@ A full 19-case run with the judge is still to do.
 
 ## Known limitations
 
-- Pantry matching works on free-text ingredient names (`ingredient_match.py`). Entries like `brown rice` vs pantry
+- Pantry matching works on free-text ingredient names (`agent/ingredient_match.py`). Entries like `brown rice` vs pantry
   `rice` stay on the shopping list, because they may be a different item.
 - Meal plans are extracted from the model's reply with a regex, then schema-validated and sent back for repair if invalid.
 - Single-user: pantry and memory are plain JSON files with no concurrent-access handling.

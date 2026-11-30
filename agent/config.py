@@ -7,7 +7,7 @@ Supports three configuration sources (in priority order):
 3. Built-in defaults (lowest priority)
 
 Usage:
-    from config import config
+    from agent.config import config
     model_path = config.MODEL_PATH
 """
 
@@ -21,6 +21,9 @@ try:
     load_dotenv()
 except ImportError:
     pass  # python-dotenv not installed, use env vars only
+
+# Repo root, so data files land in the same place no matter where Python is run from.
+REPO_ROOT = Path(__file__).resolve().parent.parent
 
 
 class Config:
@@ -43,8 +46,8 @@ class Config:
     MAX_REPAIR_ATTEMPTS = int(os.getenv("MAX_REPAIR_ATTEMPTS", "2"))
     
     # ============ Data Storage Settings ============
-    PANTRY_FILE = os.getenv("PANTRY_FILE", "data/pantry.json")
-    MEMORY_FILE = os.getenv("MEMORY_FILE", "memory/conversation.json")
+    PANTRY_FILE = os.getenv("PANTRY_FILE", str(REPO_ROOT / "data" / "pantry.json"))
+    MEMORY_FILE = os.getenv("MEMORY_FILE", str(REPO_ROOT / "memory" / "conversation.json"))
     
     # ============ Logging Settings ============
     LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO")
@@ -69,8 +72,8 @@ class Config:
             raise FileNotFoundError(f"Missing MLX safetensors weights in: {model_path}")
         
         # Ensure directories exist
-        Path("data").mkdir(exist_ok=True)
-        Path("memory").mkdir(exist_ok=True)
+        Path(cls.PANTRY_FILE).parent.mkdir(parents=True, exist_ok=True)
+        Path(cls.MEMORY_FILE).parent.mkdir(parents=True, exist_ok=True)
         
         return True
     

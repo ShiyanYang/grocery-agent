@@ -22,3 +22,7 @@ models/
 # Generated runtime data
 memory/*.json
 data/*.json
+
+# Eval run outputs (except the run behind the README results table)
+evals/results/*
+!evals/results/eval_results.json

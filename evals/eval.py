@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-eval.py - run the Agent against a golden dataset of scripted conversations and score the results.
+evals/eval.py - run the Agent against a golden dataset of scripted conversations and score the results.
 
 Each case in the dataset (JSONL, one case per line) holds:
   id      - unique name
@@ -28,23 +28,39 @@ Rule checks are deterministic. Unless --no-judge is given, an LLM (config.JUDGE_
 things rules can't see (implied ingredients such as "pasta" under a gluten-free request,
 whether meals make sense, whether the plan matches what the user asked for). Judge verdicts are
 reported separately from the rule-based pass/fail.
+
+Usage (from the repo root):
+  python -m evals.eval                                  # all cases, with the LLM judge
+  python -m evals.eval --category conversation --no-judge
+  python -m evals.eval --help                           # all options
 """
 import argparse
 import json
 import multiprocessing as mp
 import re
+import sys
 import tempfile
 import time
 from pathlib import Path
 from statistics import mean
 from typing import Any, Callable, Dict, List, Optional
-from agent import Agent
-from ingredient_match import SAME_ITEM_QUALIFIERS  # noqa: F401  (re-exported: edit the list in ingredient_match.py)
-from ingredient_match import normalize as _norm, pantry_match as _pantry_match, term_pattern as _term_pattern
-from memory import Memory
-from config import config
 
-DEFAULT_CASES = "eval_data/meal_plan_cases.jsonl"
+# Running `python evals/eval.py` puts evals/ on the import path, not the repo root,
+# so add the root here to make `import agent...` work either way.
+REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from agent.core import Agent
+from agent.ingredient_match import SAME_ITEM_QUALIFIERS  # noqa: F401  (re-exported: edit the list in agent/ingredient_match.py)
+from agent.ingredient_match import normalize as _norm, pantry_match as _pantry_match, term_pattern as _term_pattern
+from agent.memory import Memory
+from agent.config import config
+
+DEFAULT_CASES = str(REPO_ROOT / "evals" / "data" / "meal_plan_cases.jsonl")
+# Ordinary runs write here (git-ignored). evals/results/eval_results.json is the committed
+# reference run behind the README table: copy a full run there on purpose when updating it.
+DEFAULT_OUTPUT = str(REPO_ROOT / "evals" / "results" / "latest.json")
 
 
 # ============ DATASET ============
@@ -428,7 +444,7 @@ def category_summary(cases: List[Dict[str, Any]], runs: List[Dict[str, Any]]) ->
 
 
 def evaluate(model_path: str, cases: List[Dict[str, Any]], repeats: int = 3, timeout: int = 300,
-             output: str = "eval_results.json", judge_model: Optional[str] = None) -> Dict[str, Any]:
+             output: str = DEFAULT_OUTPUT, judge_model: Optional[str] = None) -> Dict[str, Any]:
     runs = []
     case_summaries = {}
 
@@ -480,6 +496,8 @@ def evaluate(model_path: str, cases: List[Dict[str, Any]], repeats: int = 3, tim
         summary["judge"] = _judge_summary(runs)
 
     results = {"summary": summary, "runs": runs}
+    # The output folder may not exist yet (e.g. a custom --output path).
+    Path(output).parent.mkdir(parents=True, exist_ok=True)
     with open(output, "w", encoding="utf-8") as f:
         json.dump(results, f, indent=2, ensure_ascii=False)
 
@@ -497,7 +515,7 @@ def _cli():
                    help="Only run cases tagged with this failure category, e.g. conversation (repeatable)")
     p.add_argument("--repeats", "-n", type=int, default=3, help="Runs per case")
     p.add_argument("--timeout", "-t", type=int, default=300, help="Timeout (seconds) per run, including model load")
-    p.add_argument("--output", "-o", default="eval_results.json", help="Output JSON file for results")
+    p.add_argument("--output", "-o", default=DEFAULT_OUTPUT, help="Output JSON file for results")
     p.add_argument("--judge-model", "-j", default=config.JUDGE_MODEL_PATH,
                    help="MLX model directory used as the LLM judge (default: config.JUDGE_MODEL_PATH). "
                         "Pass the same path as --model to reuse the loaded model.")
