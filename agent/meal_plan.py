@@ -6,7 +6,7 @@ so the model can fix it.
 """
 import json
 import re
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Any, Dict, List, Set, Tuple
 
 from jsonschema import ValidationError, validate
 
@@ -44,8 +44,8 @@ PLAN_SHAPE_HELP = (
 )
 
 
-def check_meal_plan(content: str, requested_meal_types: Optional[Set[str]] = None
-                    ) -> Tuple[Optional[MealPlan], Optional[str]]:
+def check_meal_plan(content: str, requested_meal_types: Set[str] | None = None
+                    ) -> Tuple[MealPlan | None, str | None]:
     """Extract and validate a meal plan from a model reply.
 
     If requested_meal_types is given, a plan with any other meal type is rejected.

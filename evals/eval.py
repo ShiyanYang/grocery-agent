@@ -43,7 +43,7 @@ import tempfile
 import time
 from pathlib import Path
 from statistics import mean
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List
 
 # Running `python evals/eval.py` puts evals/ on the import path, not the repo root,
 # so add the root here to make `import agent...` work either way.
@@ -51,11 +51,13 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+from agent.config import config
 from agent.core import Agent
 from agent.ingredient_match import SAME_ITEM_QUALIFIERS  # noqa: F401  (re-exported: edit the list in agent/ingredient_match.py)
-from agent.ingredient_match import normalize as _norm, pantry_match as _pantry_match, term_pattern as _term_pattern
+from agent.ingredient_match import normalize as _norm
+from agent.ingredient_match import pantry_match as _pantry_match
+from agent.ingredient_match import term_pattern as _term_pattern
 from agent.memory import Memory
-from agent.config import config
 
 DEFAULT_CASES = str(REPO_ROOT / "evals" / "data" / "meal_plan_cases.jsonl")
 # Ordinary runs write here (git-ignored). evals/results/eval_results.json is the committed
@@ -162,7 +164,7 @@ def _check_forbidden(meals: List[Dict[str, Any]], forbidden_terms: List[str],
     return passed, sorted(hits)
 
 
-def _check_pantry_excluded(shopping_list: Optional[List[str]], pantry: List[str]):
+def _check_pantry_excluded(shopping_list: List[str] | None, pantry: List[str]):
     """No shopping-list entry may be something already in the pantry.
 
     Returns (passed, leaked, possible). Only leaked entries fail the check; possible ones
@@ -182,9 +184,9 @@ def _check_pantry_excluded(shopping_list: Optional[List[str]], pantry: List[str]
     return passed, leaked, possible
 
 
-def score_run(case: Dict[str, Any], meal_plan: Optional[List[Dict[str, Any]]],
-              shopping_list: Optional[List[str]],
-              turns_used: Optional[int] = None) -> Dict[str, Any]:
+def score_run(case: Dict[str, Any], meal_plan: List[Dict[str, Any]] | None,
+              shopping_list: List[str] | None,
+              turns_used: int | None = None) -> Dict[str, Any]:
     """Return {check_name: bool} plus details for every expectation in the case.
 
     Only the checks listed in the case's `expect` block are run. Every check fails when
@@ -292,7 +294,7 @@ def parse_judge_reply(reply: str) -> Dict[str, Any]:
     return verdict
 
 
-def judge_run(case: Dict[str, Any], meal_plan: Optional[List[Dict[str, Any]]],
+def judge_run(case: Dict[str, Any], meal_plan: List[Dict[str, Any]] | None,
               generate_fn: Callable[[List[Dict[str, str]]], str]) -> Dict[str, Any]:
     """Ask an LLM to grade the plan. generate_fn takes chat messages and returns the reply text."""
     if not meal_plan:
@@ -307,7 +309,7 @@ def judge_run(case: Dict[str, Any], meal_plan: Optional[List[Dict[str, Any]]],
 # ============ RUNNING ============
 
 def _worker(model_path: str, case: Dict[str, Any], q: mp.Queue,
-            judge_model: Optional[str] = None) -> None:
+            judge_model: str | None = None) -> None:
     transcript: List[str] = []
     turns_used = 0
     try:
@@ -369,7 +371,7 @@ def _worker(model_path: str, case: Dict[str, Any], q: mp.Queue,
 
 
 def run_once(model_path: str, case: Dict[str, Any], timeout: int,
-             judge_model: Optional[str] = None) -> Dict[str, Any]:
+             judge_model: str | None = None) -> Dict[str, Any]:
     q: mp.Queue = mp.Queue()
     p = mp.Process(target=_worker, args=(model_path, case, q, judge_model))
     p.start()
@@ -397,7 +399,7 @@ def _possible_pantry_items(runs: List[Dict[str, Any]]) -> List[str]:
     return sorted(items)
 
 
-def _judge_summary(runs: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+def _judge_summary(runs: List[Dict[str, Any]]) -> Dict[str, Any] | None:
     verdicts = [r["judge"] for r in runs if isinstance(r.get("judge"), dict)]
     if not verdicts:
         return None
@@ -444,7 +446,7 @@ def category_summary(cases: List[Dict[str, Any]], runs: List[Dict[str, Any]]) ->
 
 
 def evaluate(model_path: str, cases: List[Dict[str, Any]], repeats: int = 3, timeout: int = 300,
-             output: str = DEFAULT_OUTPUT, judge_model: Optional[str] = None) -> Dict[str, Any]:
+             output: str = DEFAULT_OUTPUT, judge_model: str | None = None) -> Dict[str, Any]:
     runs = []
     case_summaries = {}
 

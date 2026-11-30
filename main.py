@@ -1,7 +1,9 @@
-from agent.core import Agent
-from agent.config import config, logger
-import sys
 import os
+import sys
+
+from agent.config import config, logger
+from agent.core import Agent
+
 
 def main():
     try:

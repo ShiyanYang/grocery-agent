@@ -13,7 +13,7 @@ Example:
     True
 """
 import re
-from typing import Any, Optional
+from typing import Any
 
 # Words that describe an item without changing what it is: "boneless chicken breast" is still
 # chicken breast. Words NOT listed here are treated as possibly changing the item ("brown rice"):
@@ -35,7 +35,7 @@ def term_pattern(term: str) -> str:
     return r"\b" + re.escape(normalize(term)) + r"(e?s)?\b"
 
 
-def pantry_match(item: str, pantry_item: str) -> Optional[str]:
+def pantry_match(item: str, pantry_item: str) -> str | None:
     """Compare one shopping-list entry with one pantry item.
 
     Returns "leak" when the entry is the pantry item (allowing plurals and SAME_ITEM_QUALIFIERS):

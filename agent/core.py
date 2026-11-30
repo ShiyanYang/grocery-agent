@@ -7,7 +7,8 @@ The text rules live in their own modules:
     shopping_list.py  what to buy once there is a plan
 """
 import logging
-from typing import Any, Callable, Dict, List, Optional, Set, Tuple
+from collections.abc import Callable
+from typing import Any
 
 from mlx_lm import generate, load
 from mlx_lm.sample_utils import make_sampler
@@ -26,7 +27,7 @@ SYSTEM_PROMPT = """Your role is to assist the user with meal planning.
 CRITICAL INSTRUCTIONS:
 1. The first question is always about the number of days for meal planning.
 2. You need to understand the user's preferences and dietary restrictions.
-3. Plan only the meals the user asks for (breakfast, lunch, dinner, snacks) and do not add extra meals.
+3. Plan only the meals the user asks for (breakfast, lunch, dinner) and do not add extra meals.
 4. After each question, your next response is either a follow-up question or the meal plan.
 5. The meal plan response must be in JSON format only. It must follow this schema:
 '''
@@ -47,7 +48,7 @@ PANTRY_RULE = """6. The user's pantry already has: {items}.
 EXIT_WORDS = ("exit", "quit", "bye")
 
 
-def build_system_prompt(pantry_list: List[str]) -> str:
+def build_system_prompt(pantry_list: list[str]) -> str:
     """The system prompt, ending with a rule that tells the model what is in the pantry."""
     pantry_items = []
     for item in pantry_list:
@@ -64,7 +65,7 @@ def build_system_prompt(pantry_list: List[str]) -> str:
 class Agent:
     """Chats with the user to make a meal plan, then works out the shopping list."""
 
-    _model_cache: Dict[str, Tuple[Any, Any]] = {}
+    _model_cache: dict[str, tuple[Any, Any]] = {}
 
     @classmethod
     def get_model(cls, model_path: str) -> Any:
@@ -77,8 +78,8 @@ class Agent:
         self.llm, self.tokenizer = self.get_model(model_path)
         self.memory = Memory()
 
-    def generate_text(self, messages: List[Dict[str, str]], temperature: Optional[float] = None,
-                      max_tokens: Optional[int] = None) -> str:
+    def generate_text(self, messages: list[dict[str, str]], temperature: float | None = None,
+                      max_tokens: int | None = None) -> str:
         """Generate a response from chat messages using the MLX model."""
         prompt = self.tokenizer.apply_chat_template(
             messages,
@@ -95,7 +96,7 @@ class Agent:
             sampler=make_sampler(temp=temperature),
         ).strip()
 
-    def search_pantry(self) -> List[str]:
+    def search_pantry(self) -> list[str]:
         """The pantry items on disk, or an empty list if they can't be read."""
         try:
             return list_items() or []
@@ -103,9 +104,9 @@ class Agent:
             logger.error(f"Failed to search pantry: {e}")
             return []
 
-    def generate_meal_plan(self, input_fn: Optional[Callable[[str], str]] = None,
-                           output_fn: Optional[Callable[[str], None]] = None,
-                           pantry_list: Optional[List[str]] = None) -> Optional[MealPlan]:
+    def generate_meal_plan(self, input_fn: Callable[[str], str] | None = None,
+                           output_fn: Callable[[str], None] | None = None,
+                           pantry_list: list[str] | None = None) -> MealPlan | None:
         """Chat with the user until the model produces a valid meal plan, or the user exits.
 
         input_fn / output_fn default to the terminal (input / print); the eval
@@ -122,7 +123,7 @@ class Agent:
         # Meal types the user has named so far. Built from the user's own messages only: repair
         # feedback is also sent as a user message and names the extra meal ("Remove lunch ..."),
         # so reading it would make that meal look requested.
-        requested_meal_types: Set[str] = set()
+        requested_meal_types: set[str] = set()
 
         output_fn("Hi I am your meal planning assistant. How many days do you want to prepare for meals?")
         while True:
@@ -143,8 +144,8 @@ class Agent:
                 output_fn("Meal plan generated.")
                 return plan
 
-    def _reply_with_repairs(self, messages: List[Dict[str, str]], requested_meal_types: Set[str],
-                            output_fn: Callable[[str], None]) -> Optional[MealPlan]:
+    def _reply_with_repairs(self, messages: list[dict[str, str]], requested_meal_types: set[str],
+                            output_fn: Callable[[str], None]) -> MealPlan | None:
         """Get the model's next reply; if it is a plan that breaks a rule, ask the model to fix it.
 
         Returns the valid plan, or None if the reply was not a plan (e.g. a follow-up question)
@@ -166,7 +167,7 @@ class Agent:
             output_fn(f"Could not get a valid meal plan after {attempts} correction attempt(s): {feedback}")
         return plan
 
-    def _ask(self, messages: List[Dict[str, str]], output_fn: Callable[[str], None]) -> str:
+    def _ask(self, messages: list[dict[str, str]], output_fn: Callable[[str], None]) -> str:
         """Generate the assistant's next reply, show it, and record it in history and memory."""
         try:
             content = self.generate_text(messages)
@@ -178,8 +179,8 @@ class Agent:
         self.memory.add(f"Assistant: {content}")
         return content
 
-    def generate_shopping_list(self, meal_plan: Optional[MealPlan],
-                               pantry_list: Optional[List[str]] = None) -> List[str]:
+    def generate_shopping_list(self, meal_plan: MealPlan | None,
+                               pantry_list: list[str] | None = None) -> list[str]:
         """What to buy for the meal plan, leaving out what is already in the pantry.
 
         If pantry_list is None, the pantry is read from disk.

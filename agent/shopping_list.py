@@ -3,13 +3,13 @@ shopping_list.py - turn a meal plan into the list of things to buy.
 
 Every ingredient in the plan is listed once, leaving out what is already in the pantry.
 """
-from typing import List, Optional
+from typing import List
 
 from agent.ingredient_match import normalize, pantry_match
 from agent.meal_plan import MealPlan
 
 
-def build_shopping_list(meal_plan: MealPlan, pantry_list: Optional[List[str]]) -> List[str]:
+def build_shopping_list(meal_plan: MealPlan, pantry_list: List[str] | None) -> List[str]:
     """The plan's ingredients, without duplicates and without items already in the pantry.
 
     Uses the same rules as the eval (ingredient_match.py): 'chicken breasts' and

@@ -11,8 +11,8 @@ Usage:
     model_path = config.MODEL_PATH
 """
 
-import os
 import logging
+import os
 from pathlib import Path
 
 # Try to load from .env file

@@ -10,14 +10,19 @@ Tests cover critical, easy-to-break functionality:
 """
 
 import json
-import pytest
 from unittest.mock import MagicMock, patch
+
+import pytest
+
+from agent.config import config
 from agent.core import Agent, build_system_prompt
 from agent.meal_plan import check_meal_plan
-from agent.meal_types import find_meal_types, find_refused_meal_types, update_requested_meal_types
+from agent.meal_types import (
+    find_meal_types,
+    find_refused_meal_types,
+    update_requested_meal_types,
+)
 from agent.shopping_list import build_shopping_list
-from agent.config import config
-
 
 # ============ FIXTURES ============
 

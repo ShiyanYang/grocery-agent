@@ -1,6 +1,7 @@
-from agent.pantry import add_item, remove_item, list_items
 import logging
 import sys
+
+from agent.pantry import add_item, list_items, remove_item
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)

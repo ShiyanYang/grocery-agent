@@ -6,7 +6,14 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from agent.core import Agent
-from evals.eval import DEFAULT_CASES, category_summary, judge_run, load_cases, parse_judge_reply, score_run
+from evals.eval import (
+    DEFAULT_CASES,
+    category_summary,
+    judge_run,
+    load_cases,
+    parse_judge_reply,
+    score_run,
+)
 
 CASE = {
     "id": "t",
