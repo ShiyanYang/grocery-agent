@@ -1,0 +1,66 @@
+import pytest
+
+from agent.diets import find_diets, find_refused_ingredients
+from agent.meal_types import is_negated
+
+
+@pytest.mark.parametrize("text, expected", [
+    ("I'm vegetarian. No nuts please.", {"vegetarian", "nut-free"}),
+    ("I'm vegan", {"vegan"}),
+    ("Pescatarian, thanks", {"pescatarian"}),
+    ("I have coeliac disease", {"gluten-free"}),
+    ("Celiac here", {"gluten-free"}),
+    ("Everything must be gluten free", {"gluten-free"}),
+    ("gluten-free and dairy-free please", {"gluten-free", "dairy-free"}),
+    ("Cook without dairy", {"dairy-free"}),
+    ("I'm lactose intolerant", {"dairy-free"}),
+    ("I'm allergic to peanuts", {"nut-free"}),
+    ("My son has a nut allergy", {"nut-free"}),
+    ("No meat", {"vegetarian"}),
+    ("No dairy or gluten", {"dairy-free", "gluten-free"}),
+])
+def test_find_diets(text, expected):
+    assert find_diets(text) == expected
+
+
+@pytest.mark.parametrize("text", [
+    "Nuts are fine",
+    "I'm not vegetarian",
+    "No dietary restrictions",
+    "3 days",
+    "I love milk in my coffee",
+    "Add nutmeg to the oats",
+])
+def test_find_diets_finds_nothing(text):
+    assert find_diets(text) == set()
+
+
+def test_negation_is_per_clause():
+    # "No" belongs to the first sentence, so the vegan in the second one counts.
+    assert find_diets("No problem. I'm vegan.") == {"vegan"}
+
+
+@pytest.mark.parametrize("text, expected", [
+    ("No mushrooms", {"mushroom"}),
+    ("No mushrooms or olives.", {"mushroom", "olive"}),
+    ("Dinner without tomatoes", {"tomato"}),
+    ("Skip the berries", set()),  # "the" is not an ingredient; one word only
+    ("no berries", {"berry"}),
+    ("no peaches", {"peach"}),
+    ("No nuts or mushrooms", {"mushroom"}),  # nuts is a diet (nut-free), not a refused ingredient
+    ("No lunch", set()),
+    ("No snacks or desserts", set()),
+    ("No dietary restrictions", set()),
+    ("No thanks", set()),
+    ("No, that's fine", set()),
+    ("Not sure yet", set()),
+])
+def test_find_refused_ingredients(text, expected):
+    assert find_refused_ingredients(text) == expected
+
+
+def test_is_negated_with_extra_words():
+    text = "allergic to nuts"
+    position = text.index("nuts")
+    assert not is_negated(text, position)
+    assert is_negated(text, position, ["allergic"])

@@ -30,17 +30,20 @@ def _contains_word(text: str, words: list[str]) -> bool:
     return False
 
 
-def _is_negated(text: str, position: int) -> bool:
+def is_negated(text: str, position: int, negation_words: list[str] | None = None) -> bool:
     """True if one of the 3 words before position, in the same clause, is a negation word.
 
     'everything except lunch' and 'no lunch or dinner' are negated; 'No nuts. Dinner only.' is not.
+    negation_words defaults to NEGATION_WORDS; diets.py passes a longer list ("allergic", "avoid").
     """
+    if negation_words is None:
+        negation_words = NEGATION_WORDS
     clause_start = 0
     for punctuation in re.finditer(r"[.,;!?]", text[:position]):
         clause_start = punctuation.end()
     words_before = re.findall(r"[a-z']+", text[clause_start:position].lower())[-3:]
     for word in words_before:
-        if word in NEGATION_WORDS:
+        if word in negation_words:
             return True
     return False
 
@@ -54,7 +57,7 @@ def _find_meal_words(text: str) -> list[tuple[str, bool]]:
     for word in MEAL_TYPES + list(MEAL_TYPE_ALIASES):
         meal_type = MEAL_TYPE_ALIASES.get(word, word)
         for match in re.finditer(rf"\b{word}(?:s|es)?\b", text, re.IGNORECASE):
-            found.append((meal_type, _is_negated(text, match.start())))
+            found.append((meal_type, is_negated(text, match.start())))
     return found
 
 
