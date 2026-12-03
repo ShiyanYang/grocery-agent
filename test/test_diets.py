@@ -44,7 +44,15 @@ def test_negation_is_per_clause():
     ("No mushrooms", {"mushroom"}),
     ("No mushrooms or olives.", {"mushroom", "olive"}),
     ("Dinner without tomatoes", {"tomato"}),
-    ("Skip the berries", set()),  # "the" is not an ingredient; one word only
+    ("Skip the berries", {"berry"}),
+    ("No red peppers", {"red pepper"}),
+    ("No red peppers or olives please", {"red pepper", "olive"}),
+    ("No mushrooms and olives", {"mushroom", "olive"}),
+    ("No mushrooms, olives or onions", {"mushroom", "olive", "onion"}),
+    ("No onions in the salad", {"onion"}),
+    ("No mushrooms, dinner only", {"mushroom"}),
+    ("No red meat", set()),  # a diet (vegetarian), not a refused ingredient
+    ("No more mushrooms", {"mushroom"}),
     ("no berries", {"berry"}),
     ("no peaches", {"peach"}),
     ("No nuts or mushrooms", {"mushroom"}),  # nuts is a diet (nut-free), not a refused ingredient

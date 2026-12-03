@@ -61,6 +61,15 @@ NOT_INGREDIENTS = {
     "way", "one", "i", "it", "the", "a", "an", "and", "or", "but", "worries", "special",
 }
 
+# Words that end an ingredient phrase after "no": "no mushrooms please", "no onions in the salad".
+PHRASE_ENDING_WORDS = {
+    "please", "thanks", "thank", "only", "at", "in", "on", "for", "with", "because", "since",
+    "is", "are", "i", "we", "my", "today", "this", "that", "but", "either",
+}
+
+# Words dropped from the front of an ingredient phrase: "skip the berries" -> "berries".
+LEADING_WORDS = {"the", "any", "a", "an", "more"}
+
 
 def _food_pattern(food: str) -> str:
     """Regex for a food word with an optional plural: 'nut' matches 'nuts' but not 'nutmeg'."""
@@ -116,17 +125,41 @@ def _is_known_word(word: str) -> bool:
     return False
 
 
-def find_refused_ingredients(text: str) -> set[str]:
-    """Ingredients the user refused, in singular form: "No mushrooms or olives." -> {'mushroom', 'olive'}.
+def _ingredient_phrases(refusal: str) -> list[str]:
+    """Split what follows "no" into ingredient phrases.
 
-    Takes the word right after "no", "without", "skip" or "minus", and words joined to it by "or".
-    Meal types and diet foods are left out, since meal_types.py and find_diets handle them.
-    Only one word is taken, so "no red peppers" gives 'red', not 'red pepper'.
+    'red peppers or olives please' -> ['red peppers', 'olives']: the list is split on "or", "and",
+    "nor" and commas; each phrase ends at a word like "please" or "on"; "the" and "any" in front
+    are dropped.
+    """
+    phrases = []
+    for item in re.split(r"\s*,\s*|\s+(?:or|and|nor)\s+", refusal.lower()):
+        words = []
+        for word in item.split():
+            if word in PHRASE_ENDING_WORDS:
+                break
+            if not words and word in LEADING_WORDS:
+                continue
+            words.append(word)
+        if words:
+            phrases.append(" ".join(words))
+    return phrases
+
+
+def find_refused_ingredients(text: str) -> set[str]:
+    """Ingredients the user refused, with the last word singular: "No red peppers or olives." -> {'red pepper', 'olive'}.
+
+    Reads what follows "no", "without", "skip" or "minus" up to the end of the clause.
+    Phrases that name a meal type or a diet food are left out, since meal_types.py and
+    find_diets handle them: "no lunch", "no nuts", "no red meat".
     """
     found = set()
     refusing = "|".join(REFUSING_WORDS)
-    for match in re.finditer(rf"\b(?:{refusing})\s+([a-z]+(?:\s+or\s+[a-z]+)*)", text, re.IGNORECASE):
-        for word in re.split(r"\s+or\s+", match.group(1).lower()):
-            if not _is_known_word(word):
-                found.add(_singular(word))
+    for match in re.finditer(rf"\b(?:{refusing})\s+([a-z][a-z ,]*)", text, re.IGNORECASE):
+        for phrase in _ingredient_phrases(match.group(1)):
+            words = phrase.split()
+            if any(_is_known_word(word) for word in words):
+                continue
+            words[-1] = _singular(words[-1])
+            found.add(" ".join(words))
     return found
