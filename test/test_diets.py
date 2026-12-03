@@ -24,6 +24,10 @@ from agent.meal_types import is_negated
     ("I cannot have dairy", {"dairy-free"}),
     ("She never eats nuts", {"nut-free"}),
     ("Non-dairy milk only", {"dairy-free"}),
+    ("No eggs, dairy or gluten", {"dairy-free", "gluten-free"}),
+    ("I am allergic to shellfish and nuts", {"nut-free"}),
+    ("I'm allergic to shellfish, eggs, sesame and peanuts", {"nut-free"}),
+    ("We avoid pork, beef and meat in general", {"vegetarian"}),
 ])
 def test_find_diets(text, expected):
     assert find_diets(text) == expected
@@ -38,6 +42,9 @@ def test_find_diets(text, expected):
     "Add nutmeg to the oats",
     "I'm non-vegetarian",
     "I eat veggie burgers sometimes",
+    "No onions, milk is fine",
+    "No onions, but I love milk",
+    "No mushrooms. Nuts are great",
 ])
 def test_find_diets_finds_nothing(text):
     assert find_diets(text) == set()

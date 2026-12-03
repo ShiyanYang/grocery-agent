@@ -54,6 +54,16 @@ AVOIDING_WORDS = NEGATION_WORDS + [
     "don't", "dont", "doesn't", "can't", "cant", "cannot", "never", "won't",
 ]
 
+# Walking back from a food to an avoiding word stops at these, because they start something
+# new: "No nuts, but I love milk" doesn't avoid milk.
+LIST_BREAKING_WORDS = {
+    "but", "i", "i'm", "we", "we're", "my", "is", "are", "love", "like", "want", "please",
+    "fine", "ok", "okay",
+}
+
+# How far back to look for an avoiding word in a list: "allergic to shellfish, eggs and nuts".
+LIST_WINDOW = 10
+
 # Words right after a food that mean the user avoids it: "gluten-free", "nut allergy", "lactose intolerant".
 AVOIDING_WORDS_AFTER = ["free", "allergy", "allergies", "intolerant", "intolerance"]
 
@@ -93,6 +103,31 @@ def _is_followed_by_avoiding_word(text: str, end: int) -> bool:
     return re.match(rf"\s*-?\s*(?:{words})\b", text[end:], re.IGNORECASE) is not None
 
 
+def _is_in_avoided_list(text: str, start: int, end: int) -> bool:
+    """True if the food at text[start:end] is in a list that an avoiding word starts.
+
+    'allergic to shellfish and nuts' and 'No eggs, dairy or gluten' avoid every food listed;
+    'No nuts, but I love milk' and 'No onions, milk is fine' don't avoid milk.
+    Looks back up to LIST_WINDOW words in the same sentence (commas don't stop it), and stops
+    at a LIST_BREAKING_WORDS word.
+    """
+    # "milk is fine": the food starts a statement of its own.
+    if re.match(r"\s+(?:is|are)\b", text[end:], re.IGNORECASE):
+        return False
+
+    sentence_start = 0
+    for punctuation in re.finditer(r"[.;!?]", text[:start]):
+        sentence_start = punctuation.end()
+    words_before = re.findall(r"[a-z']+", text[sentence_start:start].lower())[-LIST_WINDOW:]
+
+    for word in reversed(words_before):
+        if word in AVOIDING_WORDS:
+            return True
+        if word in LIST_BREAKING_WORDS:
+            return False
+    return False
+
+
 def find_diets(text: str) -> set[str]:
     """The diets stated in text, e.g. "I'm vegetarian. No nuts please." -> {'vegetarian', 'nut-free'}.
 
@@ -106,7 +141,9 @@ def find_diets(text: str) -> set[str]:
 
     for food, diet in AVOIDED_FOODS.items():
         for match in re.finditer(_food_pattern(food), text, re.IGNORECASE):
-            if is_negated(text, match.start(), AVOIDING_WORDS) or _is_followed_by_avoiding_word(text, match.end()):
+            avoided = (_is_in_avoided_list(text, match.start(), match.end())
+                       or _is_followed_by_avoiding_word(text, match.end()))
+            if avoided:
                 found.add(diet)
     return found
 
