@@ -92,6 +92,11 @@ _Last updated: 2026-11-27_
     feedback is not scanned, or its "Remove lunch" would make lunch look requested. Only extra meals are flagged,
     not missing ones. Unit tests in `test/test_agent.py`.
 
+### Round 9: recipe retrieval
+48. ✅ **Diet detection** (`agent/diets.py`): `find_diets` reads which diets the user stated (vegetarian, vegan,
+    pescatarian, gluten-free, nut-free, dairy-free) and `find_refused_ingredients` reads the foods they refused, as
+    the first step towards giving the model real recipes to plan from; nothing calls them yet.
+
 ---
 
 ## 🔴 High priority
