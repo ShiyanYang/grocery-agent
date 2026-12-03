@@ -18,6 +18,12 @@ from agent.meal_types import is_negated
     ("My son has a nut allergy", {"nut-free"}),
     ("No meat", {"vegetarian"}),
     ("No dairy or gluten", {"dairy-free", "gluten-free"}),
+    ("I don't eat meat", {"vegetarian"}),
+    ("I dont eat meat", {"vegetarian"}),
+    ("I can't have gluten", {"gluten-free"}),
+    ("I cannot have dairy", {"dairy-free"}),
+    ("She never eats nuts", {"nut-free"}),
+    ("Non-dairy milk only", {"dairy-free"}),
 ])
 def test_find_diets(text, expected):
     assert find_diets(text) == expected
@@ -30,6 +36,8 @@ def test_find_diets(text, expected):
     "3 days",
     "I love milk in my coffee",
     "Add nutmeg to the oats",
+    "I'm non-vegetarian",
+    "I eat veggie burgers sometimes",
 ])
 def test_find_diets_finds_nothing(text):
     assert find_diets(text) == set()
@@ -53,6 +61,9 @@ def test_negation_is_per_clause():
     ("No mushrooms, dinner only", {"mushroom"}),
     ("No red meat", set()),  # a diet (vegetarian), not a refused ingredient
     ("No more mushrooms", {"mushroom"}),
+    ("No pies or cookies", {"pie", "cookie"}),
+    ("No hummus or couscous", {"hummus", "couscous"}),
+    ("No asparagus", {"asparagus"}),
     ("no berries", {"berry"}),
     ("no peaches", {"peach"}),
     ("No nuts or mushrooms", {"mushroom"}),  # nuts is a diet (nut-free), not a refused ingredient

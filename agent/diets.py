@@ -16,10 +16,10 @@ import re
 from agent.meal_types import MEAL_TYPE_ALIASES, MEAL_TYPES, NEGATION_WORDS, is_negated
 
 # Words that state a diet on their own: "I'm vegan", "I have coeliac disease".
-# Negated, they don't count: "I'm not vegetarian".
+# Negated, they don't count: "I'm not vegetarian", "non-vegetarian".
+# "veggie" is left out: it is mostly an adjective ("veggie burgers"), not a diet.
 DIET_WORDS = {
     "vegetarian": "vegetarian",
-    "veggie": "vegetarian",
     "vegan": "vegan",
     "pescatarian": "pescatarian",
     "pescetarian": "pescatarian",
@@ -44,8 +44,15 @@ AVOIDED_FOODS = {
     "milk": "dairy-free",
 }
 
-# Words before a food that mean the user avoids it, on top of NEGATION_WORDS: "allergic to nuts".
-AVOIDING_WORDS = NEGATION_WORDS + ["allergic", "allergy", "avoid", "intolerant"]
+# Words before a diet word that cancel it: "I'm not vegan", "non-vegetarian".
+DIET_NEGATION_WORDS = NEGATION_WORDS + ["non"]
+
+# Words before a food that mean the user avoids it, on top of NEGATION_WORDS:
+# "allergic to nuts", "I don't eat meat", "I can't have gluten", "non-dairy".
+AVOIDING_WORDS = NEGATION_WORDS + [
+    "allergic", "allergy", "avoid", "intolerant", "non",
+    "don't", "dont", "doesn't", "can't", "cant", "cannot", "never", "won't",
+]
 
 # Words right after a food that mean the user avoids it: "gluten-free", "nut allergy", "lactose intolerant".
 AVOIDING_WORDS_AFTER = ["free", "allergy", "allergies", "intolerant", "intolerance"]
@@ -71,6 +78,10 @@ PHRASE_ENDING_WORDS = {
 LEADING_WORDS = {"the", "any", "a", "an", "more"}
 
 
+# Plurals ending in "-ies" whose singular ends in "-ie", not "-y": "cookies" -> "cookie", not "cooky".
+IES_TO_IE = {"pies", "cookies", "brownies", "smoothies", "veggies", "rotisseries"}
+
+
 def _food_pattern(food: str) -> str:
     """Regex for a food word with an optional plural: 'nut' matches 'nuts' but not 'nutmeg'."""
     return rf"\b{food}(?:s|es)?\b"
@@ -90,7 +101,7 @@ def find_diets(text: str) -> set[str]:
     found = set()
     for word, diet in DIET_WORDS.items():
         for match in re.finditer(rf"\b{word}\b", text, re.IGNORECASE):
-            if not is_negated(text, match.start()):
+            if not is_negated(text, match.start(), DIET_NEGATION_WORDS):
                 found.add(diet)
 
     for food, diet in AVOIDED_FOODS.items():
@@ -101,7 +112,15 @@ def find_diets(text: str) -> set[str]:
 
 
 def _singular(word: str) -> str:
-    """'mushrooms' -> 'mushroom', 'tomatoes' -> 'tomato', 'berries' -> 'berry', 'peaches' -> 'peach'."""
+    """'mushrooms' -> 'mushroom', 'tomatoes' -> 'tomato', 'berries' -> 'berry', 'peaches' -> 'peach'.
+
+    Words ending in "us" are already singular ('hummus', 'couscous', 'asparagus'), and a few
+    "-ies" words drop only the "s" ('cookies' -> 'cookie').
+    """
+    if word in IES_TO_IE:
+        return word[:-1]
+    if word.endswith("us"):
+        return word
     if word.endswith("ies"):
         return word[:-3] + "y"
     for ending in ("oes", "ches", "shes", "xes"):
