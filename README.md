@@ -5,6 +5,23 @@ that skips what's already in your pantry. It runs Llama 3 8B on-device with [MLX
 
 > 📚 Personal project in building, testing and evaluating an LLM agent.
 
+## How it works
+
+1. **Chat.** The agent asks how many days to plan for, then about your preferences and dietary needs.
+   The system prompt lists what's in your pantry, so the model can plan meals that use it.
+2. **Check the plan.** When the model replies with a meal plan (JSON), the code checks it:
+   - it must match the schema: one entry per meal with day, meal type, meal name and ingredients;
+   - it must not add meals you didn't ask for. The meals you ask for or refuse ("dinner only", "no lunch")
+     are read from your own messages.
+3. **Repair.** A plan that breaks a rule is sent back to the model with feedback such as
+   "Remove lunch; I asked only for breakfast and dinner", up to `MAX_REPAIR_ATTEMPTS` (2) times.
+4. **Shopping list.** All ingredients from the plan, minus what's already in the pantry (plurals and words
+   like "boneless" are handled; see [Known limitations](#known-limitations)).
+
+**In progress: recipe retrieval.** The goal is to give the model a short list of real recipes to plan from,
+filtered by your diet and ranked by how much of your pantry they use. So far the diet detection
+(`agent/diets.py`) and 143 tagged recipes (`data/recipes.jsonl`) are in; nothing uses them yet.
+
 ## Setup
 
 Requires an **Apple Silicon Mac** (MLX) and ~10 GB free disk space.
@@ -43,9 +60,13 @@ agent/
   meal_plan.py      # find a meal plan in a model reply and check it (schema, extra meals)
   shopping_list.py  # turn a meal plan into what to buy, leaving out pantry items
   ingredient_match.py  # pantry matching rules shared by the shopping list and the eval
+  diets.py          # which diets the user stated and which foods they refused (for recipe retrieval, not used yet)
   pantry.py         # pantry storage (data/pantry.json)
   memory.py         # conversation history (memory/conversation.json)
   config.py         # settings with env-var overrides
+data/
+  pantry.json       # your pantry
+  recipes.jsonl     # 143 recipes with meal types and diet tags (for recipe retrieval, not used yet)
 gui/chat_gui.py     # Tkinter GUI for the meal planner (run via run_gui.py)
 evals/
   eval.py           # evaluation harness
@@ -54,15 +75,17 @@ evals/
 main.py, app.py     # CLI entry points (meal planner, pantry manager)
 run_gui.py          # GUI entry point
 FAILURE_TAXONOMY.md # failure categories the eval cases target, and grader errors
-test/               # unit tests (pytest)
+test/               # unit tests (pytest): agent, eval, diets, recipe data
 ```
 
 ## Testing & evaluation
 
 ```bash
-pip install -r requirements-dev.txt   # once, adds pytest
-pytest test/                      # unit tests (no model needed), with a live progress bar
-pytest test/ -v                   # same, listing each test by name
+pip install -r requirements-dev.txt   # once, adds pytest, ruff, ty and pre-commit
+pytest                            # unit tests (no model needed), with a live progress bar
+pytest -v                         # same, listing each test by name
+ruff check .                      # lint
+ty check                          # type check
 python -m evals.eval              # run the agent on evals/data/meal_plan_cases.jsonl, graded by rules + LLM judge
 python -m evals.eval --no-judge   # rule checks only (faster)
 python -m evals.eval --category conversation   # only the cases tagged with one failure category
@@ -89,8 +112,7 @@ The judge prompt (`JUDGE_SYSTEM` in `evals/eval.py`) follows the
 ### Latest results
 
 Agent: Llama 3 8B (MLX), temperature 0.7. Judge: Gemma 4 E4B. 19 cases × 3 runs (`evals/results/eval_results.json`).
-
-**By failure category.** A case can have several categories (see [FAILURE_TAXONOMY.md](FAILURE_TAXONOMY.md)).
+This run is from before the agent's meal-type fixes; a new full run is still to do.
 
 | Category | Cases | Rule checks passed | Judge passed |
 |---|:-:|:-:|:-:|
@@ -102,44 +124,26 @@ Agent: Llama 3 8B (MLX), temperature 0.7. Judge: Gemma 4 E4B. 19 cases × 3 runs
 | `implied_ingredient` | 5 | 60% | 60% |
 | **Overall** | **19** | **77% (44/57)** | **85% (47/55)**¹ |
 
-A category's pass rate counts a run as failed if *any* check fails, not just the check for that category.
-`constraint` and `implied_ingredient` look low, but no plan broke a diet: those cases failed `meal_types`.
+¹ 2 runs timed out without a plan, so the judge graded 55.
 
+Categories are explained in [FAILURE_TAXONOMY.md](FAILURE_TAXONOMY.md). A run counts as failed in a category if *any*
+of its checks fails, so a case can fail `constraint` for a reason other than its diet.
 
-Reading all 57 plans by hand:
-- **All 13 rule-check failures are real.** There were no false alarms this run.
-- **No plan broke a diet.** Late allergies, changes of mind, meat in a vegetarian's pantry and hidden gluten
-  (the model used gluten-free soy sauce and rice noodles) were all handled correctly.
-- **Biggest problem: the agent ignores which meals were asked for** when the same message also lists diet rules.
-  9 runs added breakfast or lunch the user didn't ask for. Mostly fixed since; see below.
-- **A full week is too long a reply.** At `LLM_MAX_TOKENS` = 1024, 2 runs timed out in the repair loop and 1 returned
-  only 8 of 21 meals.
-- **Vague request:** 1 run kept asking questions even after "Please give me the meal plan now", so there was no plan.
-  Another built a 5-day plan from nothing.
-- **The judge missed 4 real problems; the rules missed none.** The judge passed all 3 vegan runs with an extra lunch
-  while naming it in `issues`, and gave a 5 to the 5-day vague plan even though its criteria said a long invented
-  plan isn't acceptable.
-- **Pantry matching doesn't handle quantities.** `1 lb boneless chicken breast` and `1/4 cup extra virgin olive oil`
-  are pantry items but were listed for review instead of removed. `diced` should be a same-item qualifier.
-- **Times aren't reported** because the Mac slept during the run. A plan normally takes ~50–70 s, plus ~30 s for the judge.
-
-### After the meal-type prompt fix
-
-The system prompt now says to plan only the meals the user asks for, and its example no longer shows breakfast and
-lunch. Tested on 6 cases × 3 runs, rule checks only (no judge):
-
-| Cases | Meal types right | All rule checks passed | Other failures |
-|---|:-:|:-:|---|
-| The 3 that always added meals (`eval_quick.json`) | 8/9 (was 0/9) | 7/9 | 1 extra lunch; 1 "whole wheat wrap" in a gluten-free plan |
-| 3 that passed before (`eval_tier2_regression.json`) | 8/8 plans | 8/9 | 1 run asked more questions instead of planning |
-
-A full 19-case run with the judge is still to do.
+What reading all 57 plans by hand showed:
+- **No plan broke a diet**, and all 13 rule-check failures were real.
+- **The main failure was extra meals**: 9 runs added breakfast or lunch the user didn't ask for. The meal-type
+  fixes since target this.
+- **A full week is too long for one reply**: 3 runs timed out or were cut off.
+- **The judge missed 4 real problems** that the rule checks caught.
 
 ## Known limitations
 
 - Pantry matching works on free-text ingredient names (`agent/ingredient_match.py`). Entries like `brown rice` vs pantry
   `rice` stay on the shopping list, because they may be a different item.
 - Meal plans are extracted from the model's reply with a regex, then schema-validated and sent back for repair if invalid.
+- The meals the user asked for are read from their words with keyword rules (`agent/meal_types.py`). When the request
+  is unclear ("Everything except lunch" with nothing named before), extra meals are not checked.
+- A full week of three meals can be too long for one reply at `LLM_MAX_TOKENS` = 1024, and the plan gets cut off.
 - Single-user: pantry and memory are plain JSON files with no concurrent-access handling.
 
 See [PRODUCTION_IMPROVEMENTS.md](PRODUCTION_IMPROVEMENTS.md) for planned work.
