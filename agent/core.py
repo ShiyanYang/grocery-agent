@@ -3,6 +3,8 @@ core.py - the meal-planning chat with the model, and the shopping list that foll
 
 The text rules live in their own modules:
     meal_types.py     which meals the user asked for
+    diets.py          which diets the user stated and which foods they refused
+    recipes.py        real recipes that fit, shown to the model to plan from
     meal_plan.py      finding and checking a plan in a model reply
     shopping_list.py  what to buy once there is a plan
 """
@@ -14,10 +16,12 @@ from mlx_lm import generate, load
 from mlx_lm.sample_utils import make_sampler
 
 from agent.config import config
+from agent.diets import find_diets, find_refused_ingredients
 from agent.meal_plan import MealPlan, check_meal_plan
 from agent.meal_types import update_requested_meal_types
 from agent.memory import Memory
 from agent.pantry import list_items
+from agent.recipes import Recipe, find_recipes, format_recipes, load_recipes
 from agent.shopping_list import build_shopping_list
 
 logger = logging.getLogger(__name__)
@@ -45,11 +49,19 @@ PANTRY_RULE = """6. The user's pantry already has: {items}.
    You do not need to use every item, and never break the user's wishes or dietary needs to use one.
    Buying ingredients is expected. Each meal must list every ingredient the dish needs, including ones that are not in the pantry, and the ingredients must match the meal name (for example, Lentil Soup needs lentils). Never leave out an ingredient because it is not in the pantry."""
 
+RECIPE_RULE = """7. Here are real recipes that fit what the user has said so far:
+{recipes}
+   Build the meal plan from these recipes where they fit what the user asked for. You may adapt them, or use other
+   dishes if none fit. Each meal must still list every ingredient it needs."""
+
 EXIT_WORDS = ("exit", "quit", "bye")
 
 
-def build_system_prompt(pantry_list: list[str]) -> str:
-    """The system prompt, ending with a rule that tells the model what is in the pantry."""
+def build_system_prompt(pantry_list: list[str], recipes: list[Recipe] | None = None) -> str:
+    """The system prompt, with a rule that tells the model what is in the pantry.
+
+    If recipes are given, a last rule lists them for the model to plan from.
+    """
     pantry_items = []
     for item in pantry_list:
         if isinstance(item, str) and item.strip():
@@ -59,7 +71,10 @@ def build_system_prompt(pantry_list: list[str]) -> str:
         pantry_rule = PANTRY_RULE.format(items=", ".join(pantry_items))
     else:
         pantry_rule = EMPTY_PANTRY_RULE
-    return SYSTEM_PROMPT + pantry_rule + "\n"
+    prompt = SYSTEM_PROMPT + pantry_rule + "\n"
+    if recipes:
+        prompt += RECIPE_RULE.format(recipes=format_recipes(recipes)) + "\n"
+    return prompt
 
 
 class Agent:
@@ -82,6 +97,10 @@ class Agent:
     def __init__(self, model_path: str):
         self.llm, self.tokenizer = self.get_model(model_path)
         self.memory = Memory()
+        # Recipes shown to the model; an empty list turns recipe retrieval off.
+        self.recipes: list[Recipe] = []
+        if config.USE_RECIPE_RETRIEVAL:
+            self.recipes = load_recipes(config.RECIPES_FILE)
 
     def generate_text(self, messages: list[dict[str, str]], temperature: float | None = None,
                       max_tokens: int | None = None) -> str:
@@ -129,6 +148,10 @@ class Agent:
         # feedback is also sent as a user message and names the extra meal ("Remove lunch ..."),
         # so reading it would make that meal look requested.
         requested_meal_types: set[str] = set()
+        # For picking recipes, also from the user's own messages only.
+        diets: set[str] = set()
+        refused_foods: set[str] = set()
+        user_messages: list[str] = []
 
         output_fn("Hi I am your meal planning assistant. How many days do you want to prepare for meals?")
         while True:
@@ -144,10 +167,39 @@ class Agent:
             self.memory.add(f"User: {user_input}")
             requested_meal_types = update_requested_meal_types(requested_meal_types, user_input)
 
+            # The model can send the plan after any message, so the recipes it sees must be up to date.
+            user_messages.append(user_input)
+            diets |= find_diets(user_input)
+            refused_foods |= find_refused_ingredients(user_input)
+            recipes = self._pick_recipes(diets, requested_meal_types, refused_foods, pantry_list,
+                                         " ".join(user_messages))
+            messages[0] = {"role": "system", "content": build_system_prompt(pantry_list, recipes)}
+
             plan = self._reply_with_repairs(messages, requested_meal_types, output_fn)
             if plan is not None:
                 output_fn("Meal plan generated.")
                 return plan
+
+    def _pick_recipes(self, diets: set[str], meal_types: set[str], refused_foods: set[str],
+                      pantry_list: list[str], user_text: str) -> list[Recipe]:
+        """The recipes to show the model for what the user has said so far; [] if retrieval is off."""
+        if not self.recipes:
+            return []
+        recipes = find_recipes(
+            self.recipes,
+            diets=diets,
+            meal_types=meal_types,
+            refused=refused_foods,
+            pantry=pantry_list,
+            user_text=user_text,
+            per_meal_type=config.RECIPES_PER_MEAL_TYPE,
+        )
+        names = []
+        for recipe in recipes:
+            names.append(recipe["name"])
+        logger.debug(f"Recipes for diets={sorted(diets)} meal_types={sorted(meal_types)} "
+                     f"refused={sorted(refused_foods)}: {names}")
+        return recipes
 
     def _reply_with_repairs(self, messages: list[dict[str, str]], requested_meal_types: set[str],
                             output_fn: Callable[[str], None]) -> MealPlan | None:

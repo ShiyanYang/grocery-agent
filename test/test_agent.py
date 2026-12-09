@@ -351,6 +351,76 @@ def test_meal_plan_prompt_with_empty_pantry(agent):
     assert "pantry is empty" in _system_prompt_sent_to_model(agent)
 
 
+# ============ RECIPES IN THE PROMPT ============
+
+LENTIL_SOUP = {"name": "Lentil Soup", "meal_types": ["lunch", "dinner"],
+               "diets": ["vegan", "vegetarian", "nut-free"], "ingredients": ["lentils", "carrot"]}
+BEEF_CHILI = {"name": "Beef Chili", "meal_types": ["dinner"], "diets": ["nut-free"],
+              "ingredients": ["ground beef", "kidney beans"]}
+OATMEAL = {"name": "Oatmeal", "meal_types": ["breakfast"], "diets": ["vegetarian"], "ingredients": ["oats", "milk"]}
+
+
+def _chat(agent, turns):
+    """Run a meal-plan chat where the model only asks questions, then exits."""
+    agent.tokenizer.apply_chat_template.return_value = "prompt"
+    agent.memory.add = MagicMock()
+    with patch("agent.core.generate", return_value="Anything else?"):
+        agent.generate_meal_plan(input_fn=MagicMock(side_effect=turns + ["exit"]),
+                                 output_fn=MagicMock(), pantry_list=[])
+
+
+def test_build_system_prompt_lists_recipes():
+    prompt = build_system_prompt(["rice"], [LENTIL_SOUP])
+    assert "7. Here are real recipes" in prompt
+    assert "- Lentil Soup (lunch, dinner): lentils, carrot" in prompt
+
+
+def test_build_system_prompt_without_recipes_is_unchanged():
+    assert build_system_prompt(["rice"], []) == build_system_prompt(["rice"])
+    assert "real recipes" not in build_system_prompt(["rice"])
+
+
+def test_prompt_shows_recipes_that_fit_the_user(agent):
+    agent.recipes = [LENTIL_SOUP, BEEF_CHILI, OATMEAL]
+    _chat(agent, ["3 days", "I'm vegetarian. Dinner only."])
+
+    prompt = _system_prompt_sent_to_model(agent)
+    assert "Lentil Soup" in prompt
+    assert "Beef Chili" not in prompt   # not vegetarian
+    assert "Oatmeal" not in prompt      # not dinner
+
+
+def test_recipes_follow_diets_stated_in_earlier_messages(agent):
+    agent.recipes = [LENTIL_SOUP, BEEF_CHILI]
+    _chat(agent, ["I'm vegan", "Dinner only"])
+    prompt = _system_prompt_sent_to_model(agent)
+    assert "Lentil Soup" in prompt
+    assert "Beef Chili" not in prompt
+
+
+def test_recipes_leave_out_refused_foods(agent):
+    agent.recipes = [LENTIL_SOUP, BEEF_CHILI]
+    _chat(agent, ["Dinner only, no lentils"])
+    prompt = _system_prompt_sent_to_model(agent)
+    assert "Beef Chili" in prompt
+    assert "Lentil Soup" not in prompt
+
+
+def test_no_recipes_in_prompt_when_retrieval_is_off(agent):
+    agent.recipes = []
+    _chat(agent, ["3 days", "Dinner only"])
+    assert "real recipes" not in _system_prompt_sent_to_model(agent)
+
+
+def test_agent_loads_recipes_only_when_retrieval_is_on():
+    mock_tokenizer = MagicMock()
+    with patch("agent.core.load", return_value=(MagicMock(), mock_tokenizer)), patch("agent.core.Memory"):
+        with patch.object(config, "USE_RECIPE_RETRIEVAL", True):
+            assert len(Agent(model_path="mock/path/on").recipes) > 100
+        with patch.object(config, "USE_RECIPE_RETRIEVAL", False):
+            assert Agent(model_path="mock/path/off").recipes == []
+
+
 # ============ MEAL TYPES ============
 
 
