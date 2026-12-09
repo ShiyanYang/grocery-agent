@@ -191,7 +191,7 @@ source venv/bin/activate  # On Windows: venv\Scripts\activate
 ### 3. Install Development Dependencies
 ```bash
 pip install -r requirements-dev.txt   # app dependencies + pytest, ruff, ty, pre-commit
-pre-commit install                    # run Ruff on every commit
+pre-commit install                    # run Ruff and ty on every commit
 ```
 
 Ruff (lint) and ty (types) read their settings from `pyproject.toml`. GitHub Actions runs
