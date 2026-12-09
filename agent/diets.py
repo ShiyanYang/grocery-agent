@@ -67,25 +67,53 @@ LIST_WINDOW = 10
 # Words right after a food that mean the user avoids it: "gluten-free", "nut allergy", "lactose intolerant".
 AVOIDING_WORDS_AFTER = ["free", "allergy", "allergies", "intolerant", "intolerance"]
 
-# Words after which the next word is an ingredient the user refused: "no mushrooms".
-# Fewer than NEGATION_WORDS: "not" is followed by many things that aren't food ("not sure").
-REFUSING_WORDS = ["no", "without", "skip", "minus"]
+# Phrases (as regexes) that are followed by ingredients the user refused: "no mushrooms",
+# "allergic to eggs", "I don't eat shellfish". A bare "not" or "don't" is left out: many things
+# that aren't food follow it ("not sure"). "have" only counts after "can't", "won't" or "never":
+# "I don't have eggs" means there are none at home.
+REFUSING_PHRASES = [
+    r"no|without|skip|minus",
+    r"(?:allergic|allergy|allergies|intolerant|intolerance)\s+to",
+    r"avoid(?:s|ing)?(?:\s+eating)?",
+    r"hates?|dislikes?",
+    r"(?:don't|dont|doesn't|doesnt|do\s+not|does\s+not)\s+(?:really\s+)?(?:eat|like|want|do)(?:\s+to\s+eat)?",
+    r"(?:can't|cant|cannot|can\s+not|won't|will\s+not|never)\s+(?:really\s+)?(?:eats?|have|has|tolerate|stand)",
+]
+REFUSING_PATTERN = re.compile(
+    rf"\b(?:{'|'.join(REFUSING_PHRASES)})\b(?:\s+anything\s+with\b)?", re.IGNORECASE)
+
+# Foods named before the avoiding word: "egg and soy allergies", "egg-free". Only an allergy or
+# intolerance takes a list: "chicken and egg-free pasta" refuses egg, not chicken.
+ALLERGY_PATTERN = re.compile(
+    r"\b((?:[a-z]+(?:\s*,\s*(?:and\s+|or\s+)?|\s+(?:and|or)\s+))*[a-z]+)"
+    r"[\s-]+(?:allergy|allergies|intolerant|intolerance)\b", re.IGNORECASE)
+FREE_PATTERN = re.compile(r"\b([a-z]+)[\s-]+free\b(?![\s-]+range)", re.IGNORECASE)
+
+# Words right before a refusal that cancel it: "I'm not allergic to eggs", "don't skip the eggs".
+REFUSAL_CANCELLING_WORDS = {"not", "no", "don't", "dont", "isn't", "aren't", "doesn't", "never"}
+
+# Words that end the list of refused foods because a new statement starts:
+# "allergic to eggs but I love chicken, rice and beans" refuses only eggs.
+STATEMENT_PATTERN = re.compile(r"\b(?:but|i|we|my|love|like|want)\b", re.IGNORECASE)
 
 # Words that follow "no" but are not ingredients: "no thanks", "no dietary restrictions".
 NOT_INGREDIENTS = {
     "thanks", "thank", "dietary", "restrictions", "restriction", "preference", "preferences",
     "allergies", "allergy", "problem", "problems", "more", "other", "need", "idea", "matter",
     "way", "one", "i", "it", "the", "a", "an", "and", "or", "but", "worries", "special",
+    "no", "not", "have", "has", "food", "severe", "feel", "anything",
 }
 
-# Words that end an ingredient phrase after "no": "no mushrooms please", "no onions in the salad".
+# Words that end an ingredient phrase: "no mushrooms please", "no onions in the salad".
 PHRASE_ENDING_WORDS = {
     "please", "thanks", "thank", "only", "at", "in", "on", "for", "with", "because", "since",
     "is", "are", "i", "we", "my", "today", "this", "that", "but", "either",
+    "so", "anymore", "ever", "as",
 }
 
 # Words dropped from the front of an ingredient phrase: "skip the berries" -> "berries".
-LEADING_WORDS = {"the", "any", "a", "an", "more"}
+# "and" and "or" are left over after a comma: "eggs, soy, and shrimp".
+LEADING_WORDS = {"the", "any", "a", "an", "more", "and", "or"}
 
 
 # Plurals ending in "-ies" whose singular ends in "-ie", not "-y": "cookies" -> "cookie", not "cooky".
@@ -182,14 +210,17 @@ def _is_known_word(word: str) -> bool:
 
 
 def _ingredient_phrases(refusal: str) -> list[str]:
-    """Split what follows "no" into ingredient phrases.
+    """Split a list of refused foods into ingredient phrases.
 
     'red peppers or olives please' -> ['red peppers', 'olives']: the list is split on "or", "and",
     "nor" and commas; each phrase ends at a word like "please" or "on"; "the" and "any" in front
-    are dropped.
+    are dropped. A later item that is a statement of its own is left out:
+    'mushrooms, chicken is fine' -> ['mushrooms'].
     """
     phrases = []
     for item in re.split(r"\s*,\s*|\s+(?:or|and|nor)\s+", refusal.lower()):
+        if phrases and re.search(r"\b(?:is|are)\b", item):
+            continue
         words = []
         for word in item.split():
             if word in PHRASE_ENDING_WORDS:
@@ -202,17 +233,47 @@ def _ingredient_phrases(refusal: str) -> list[str]:
     return phrases
 
 
+def _is_refusal_cancelled(text: str, start: int) -> bool:
+    """True if the word right before position `start` cancels the refusal: 'not allergic to eggs'."""
+    word_before = re.search(r"([a-z']+)\s+$", text[:start].lower())
+    return word_before is not None and word_before.group(1) in REFUSAL_CANCELLING_WORDS
+
+
+def _refused_list_after(text: str, start: int) -> str:
+    """The list of foods that starts at `start`, right after a refusing phrase.
+
+    It ends at punctuation other than a comma, at the next refusing phrase, or where a new
+    statement starts: 'eggs and can't have soy' -> 'eggs and '.
+    """
+    food_list = re.match(r"[a-z ,]*", text[start:], re.IGNORECASE)
+    end = start + food_list.end()
+    for pattern in (REFUSING_PATTERN, STATEMENT_PATTERN):
+        next_match = pattern.search(text, start)
+        if next_match:
+            end = min(end, next_match.start())
+    return text[start:end]
+
+
 def find_refused_ingredients(text: str) -> set[str]:
     """Ingredients the user refused, with the last word singular: "No red peppers or olives." -> {'red pepper', 'olive'}.
 
-    Reads what follows "no", "without", "skip" or "minus" up to the end of the clause.
+    Reads the foods after a refusing phrase ("no olives", "allergic to eggs", "I don't eat
+    shellfish") and the foods before an avoiding word ("egg allergy", "soy-free").
     Phrases that name a meal type or a diet food are left out, since meal_types.py and
     find_diets handle them: "no lunch", "no nuts", "no red meat".
     """
+    refusals = []
+    for match in REFUSING_PATTERN.finditer(text):
+        if not _is_refusal_cancelled(text, match.start()):
+            refusals.append(_refused_list_after(text, match.end()))
+    for pattern in (ALLERGY_PATTERN, FREE_PATTERN):
+        for match in pattern.finditer(text):
+            if not _is_refusal_cancelled(text, match.start()):
+                refusals.append(match.group(1))
+
     found = set()
-    refusing = "|".join(REFUSING_WORDS)
-    for match in re.finditer(rf"\b(?:{refusing})\s+([a-z][a-z ,]*)", text, re.IGNORECASE):
-        for phrase in _ingredient_phrases(match.group(1)):
+    for refusal in refusals:
+        for phrase in _ingredient_phrases(refusal):
             words = phrase.split()
             if any(_is_known_word(word) for word in words):
                 continue
