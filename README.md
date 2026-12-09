@@ -106,30 +106,38 @@ Results go to `evals/results/latest.json`. Copy a full run (all cases, with the 
 
 ### Latest results
 
-Llama 3 8B, temperature 0.7, judged by Gemma 4 E4B. 19 cases × 3 runs. This run predates the meal-type fixes and
-recipe retrieval; a new full run is still to do.
+Llama 3 8B, temperature 0.7, judged by Gemma 4 E4B. 19 cases × 3 runs, once with recipe retrieval on (the default)
+and once with `--no-recipes`, on the same code.
 
-| Category | Cases | Rule checks passed | Judge passed |
-|---|:-:|:-:|:-:|
-| `shopping_list` | 7 | 100% | 100% |
-| `coherence` | 4 | 92% | 92% |
-| `plan_shape` | 4 | 75% | 90% |
-| `conversation` | 5 | 73% | 93% |
-| `constraint` | 11 | 73% | 82% |
-| `implied_ingredient` | 5 | 60% | 60% |
-| **Overall** | **19** | **77% (44/57)** | **85% (47/55)**¹ |
+| Category | Cases | Rule checks: recipes on | Rule checks: off | Judge: recipes on | Judge: off |
+|---|:-:|:-:|:-:|:-:|:-:|
+| `constraint` | 11 | **97%** | 85% | **94%** | 85% |
+| `implied_ingredient` | 5 | **100%** | 87% | **93%** | 80% |
+| `conversation` | 5 | **80%** | 73% | **100%** | 80% |
+| `plan_shape` | 4 | **67%** | 50% | **89%** | 67% |
+| `shopping_list` | 7 | 90% | 90% | 81% | **86%** |
+| `coherence` | 4 | 75% | **100%** | 78% | **92%** |
+| **Overall** | **19** | **86% (49/57)** | 81% (46/57) | **90% (46/51)**¹ | 83% (45/54)¹ |
 
-¹ 2 runs timed out without a plan, so the judge graded 55.
+¹ The judge only grades runs that finished: 6 runs timed out with recipes on, 3 with them off.
 
 Categories are explained in [FAILURE_TAXONOMY.md](FAILURE_TAXONOMY.md). A run fails a category if *any* of its
 checks fails, so a case can fail `constraint` for a reason other than its diet.
 
-Reading all 57 plans by hand showed:
+Looking at the failures in both runs:
 
-- **No plan broke a diet**, and all 13 rule-check failures were real.
-- **The main failure was extra meals**: 9 runs added breakfast or lunch the user didn't ask for.
-- **A full week is too long for one reply**: 3 runs timed out or were cut off.
-- **The judge missed 4 real problems** that the rule checks caught.
+- **The model uses the recipes**: 152 of 175 meals were named after a listed recipe (18 of 179 with recipes off).
+- **No plan broke a diet** in either run. The one `forbidden_ingredients` failure (recipes off) is a false alarm:
+  "flax eggs" in a vegan plan matched the word "eggs".
+- **Fewer runs ended without a plan**: with recipes off, 5 runs ended with the model still asking questions after
+  "Please give me the meal plan now" (1 with recipes on).
+- **Long plans get cut off**: all 6 timeouts with recipes on are plans longer than one reply allows (see Known
+  limitations). `vague_request` timed out 3 of 3 times with recipes on, and 0 of 3 with them off, which is why
+  `coherence` is lower. `full_week_three_meals` timed out every time either way.
+- **The judge is strict about halal**: it failed halal plans for not saying the chicken was halal.
+
+The gaps are small (3 runs in rule checks), but every category except `coherence` stayed level or improved, so
+recipe retrieval stays on by default.
 
 ## Known limitations
 
