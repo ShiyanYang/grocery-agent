@@ -92,6 +92,9 @@ FREE_PATTERN = re.compile(r"\b([a-z]+)[\s-]+free\b(?![\s-]+range)", re.IGNORECAS
 # Words right before a refusal that cancel it: "I'm not allergic to eggs", "don't skip the eggs".
 REFUSAL_CANCELLING_WORDS = {"not", "no", "don't", "dont", "isn't", "aren't", "doesn't", "never"}
 
+# Characters that end the list of refused foods: anything but letters, spaces and commas.
+LIST_PUNCTUATION_PATTERN = re.compile(r"[^a-z ,]", re.IGNORECASE)
+
 # Words that end the list of refused foods because a new statement starts:
 # "allergic to eggs but I love chicken, rice and beans" refuses only eggs.
 STATEMENT_PATTERN = re.compile(r"\b(?:but|i|we|my|love|like|want)\b", re.IGNORECASE)
@@ -245,9 +248,8 @@ def _refused_list_after(text: str, start: int) -> str:
     It ends at punctuation other than a comma, at the next refusing phrase, or where a new
     statement starts: 'eggs and can't have soy' -> 'eggs and '.
     """
-    food_list = re.match(r"[a-z ,]*", text[start:], re.IGNORECASE)
-    end = start + food_list.end()
-    for pattern in (REFUSING_PATTERN, STATEMENT_PATTERN):
+    end = len(text)
+    for pattern in (LIST_PUNCTUATION_PATTERN, REFUSING_PATTERN, STATEMENT_PATTERN):
         next_match = pattern.search(text, start)
         if next_match:
             end = min(end, next_match.start())
