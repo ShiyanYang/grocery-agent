@@ -1,9 +1,20 @@
-# Runs Ruff on the files in each commit. Set up once per clone:
+# Runs Ruff on the files in each commit, and ty on the whole project. Set up once per clone:
 #   pip install -r requirements-dev.txt && pre-commit install
-# Ruff reads its rules from pyproject.toml.
+# Both read their settings from pyproject.toml.
 repos:
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: v0.17.6
     hooks:
       - id: ruff-check
         args: [--fix]
+
+  # Uses the ty installed from requirements-dev.txt, so activate the virtualenv before committing.
+  - repo: local
+    hooks:
+      - id: ty-check
+        name: ty check
+        entry: ty check
+        language: system
+        types: [python]
+        # Check the whole project, like CI: a change in one file can break types in another.
+        pass_filenames: false
