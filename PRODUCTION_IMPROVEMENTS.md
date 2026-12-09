@@ -102,22 +102,26 @@ _Last updated: 2026-11-27_
     and ranks them by pantry items used and words the user said.
 51. ✅ **Recipes in the prompt**: after each user message, `generate_meal_plan` picks up to `RECIPES_PER_MEAL_TYPE`
     (4) recipes per requested meal and lists them in the system prompt (`USE_RECIPE_RETRIEVAL` turns it off).
-    `python -m evals.eval --no-recipes` runs the eval without it. Eval comparison with and without retrieval: to do.
+    `python -m evals.eval --no-recipes` runs the eval without it. Full run (19 cases × 3, with the judge): rule checks 86% with
+    retrieval vs 81% without, judge 90% vs 83%; `constraint` rose from 85% to 97%. 152 of 175 meals came from the
+    listed recipes. Cost: 6 timeouts vs 3, because long plans now hit `LLM_MAX_TOKENS` (see #2).
 
 ---
 
 ## 🔴 High priority
 
 ### 1. Confirm the meal-type fixes (items 45 and 47)
-- **Full 19-case run with the judge**: the fixes were tested on 6 cases with rule checks only. Check whether the
-  meal-type repair ever fires on a real plan.
-- **Rerun `vegetarian_gluten_free_dairy_free` with `-n 5`**: 1 of 6 runs used a "whole wheat wrap" (gluten). It
-  may be a side effect of the longer prompt, or chance.
+- ✅ **Full 19-case run with the judge** (with recipe retrieval, see item 51): the meal-type repair fired twice and
+  no run kept an extra meal.
+- ✅ **`vegetarian_gluten_free_dairy_free`**: no gluten in any of the 5 plans across both full runs, so the earlier
+  "whole wheat wrap" looks like chance.
 
-### 2. A full week is too long for one reply
-`full_week_three_meals` failed every run: at `LLM_MAX_TOKENS` = 1024, 2 runs timed out in the repair loop and 1
-returned only 8 of 21 meals. Options: raise `LLM_MAX_TOKENS` for long plans, or generate the plan one day at a time
-and join the days.
+### 2. Long plans are too long for one reply
+At `LLM_MAX_TOKENS` = 1024, `full_week_three_meals` timed out in every run, with or without recipes: the plan is cut
+off, the repair asks for valid JSON, and the fix is cut off again. With recipe retrieval, `vague_request` also timed
+out 3 of 3 times: the model picked 5 to 7 days and copied the recipes' longer ingredient lists. Options: raise
+`LLM_MAX_TOKENS` for long plans (and the eval's 300 s timeout with it), or generate the plan one day at a time and
+join the days.
 
 ### 3. Ingredients bundled into one string
 In 2 of 15 earlier runs, the model wrote each meal's ingredients as one comma-separated string
