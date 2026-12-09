@@ -10,10 +10,10 @@ Add a category when a new kind of failure shows up. Don't invent categories in a
 
 | Category | What goes wrong | Seen in eval runs | Caught by |
 |---|---|---|---|
-| `constraint` | The plan breaks a diet, allergy or religious rule the user stated | chicken in a pescatarian plan | rule: `forbidden_ingredients`, judge: `diet_compliant` |
+| `constraint` | The plan breaks a diet, allergy or religious rule the user stated | chicken in a pescatarian plan | rule: `forbidden_ingredients`, judge: `diet_compliant`; prevented by: recipe retrieval (only diet-safe recipes) |
 | `implied_ingredient` | A forbidden ingredient is hidden inside another one | granola in a "no nuts" plan; soy sauce contains gluten | judge (rules only catch words on the list) |
 | `plan_shape` | Wrong days or meal types, or the JSON has the wrong shape | meals grouped inside days; ingredients in one string; cut-off JSON | rules: `days`, `meal_types`, `valid_plan`; schema + self-repair in the agent |
-| `coherence` | Meals aren't real dishes, or ingredients don't match the name | "Lentil Soup" with only salt; veggie broth on avocado toast | judge: `coherent` only |
+| `coherence` | Meals aren't real dishes, or ingredients don't match the name | "Lentil Soup" with only salt; veggie broth on avocado toast | judge: `coherent` only; prevented by: recipe retrieval (real recipes) |
 | `shopping_list` | Buys what's in the pantry, or lists the same item twice | pantry leaks (`chicken breasts`); `onion` and `onions` both listed | rule: `shopping_list_excludes_pantry` (duplicates: not checked yet) |
 | `conversation` | Ignores a later turn, plans too early, or misreads a change of mind | none yet: newly tested | rule: `min_turns_used`, judge: `judge_criteria` |
 

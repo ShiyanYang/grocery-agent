@@ -85,6 +85,44 @@ def test_find_refused_ingredients(text, expected):
     assert find_refused_ingredients(text) == expected
 
 
+@pytest.mark.parametrize("text, expected", [
+    ("I'm allergic to eggs. Breakfast only.", {"egg"}),
+    ("I'm allergic to eggs, soy, and shrimp", {"egg", "soy", "shrimp"}),
+    ("I don't eat shellfish", {"shellfish"}),
+    ("We do not eat pork", {"pork"}),
+    ("I can't have soy", {"soy"}),
+    ("I can't eat eggs anymore", {"egg"}),
+    ("She can't have anything with eggs", {"egg"}),
+    ("We avoid pork and beef", {"pork", "beef"}),
+    ("I hate olives", {"olive"}),
+    ("I don't like mushrooms", {"mushroom"}),
+    ("My son has an egg allergy", {"egg"}),
+    ("Egg and soy allergies", {"egg", "soy"}),
+    ("Egg-free and soy free please", {"egg", "soy"}),
+    ("No dairy, and I'm allergic to eggs", {"egg"}),
+    ("I'm allergic to eggs and can't have soy", {"egg", "soy"}),
+    ("I'm allergic to eggs but I love chicken, rice and beans", {"egg"}),
+    ("I don't eat eggs, chicken is fine", {"egg"}),
+])
+def test_find_refused_ingredients_without_the_word_no(text, expected):
+    assert find_refused_ingredients(text) == expected
+
+
+@pytest.mark.parametrize("text", [
+    "I'm not allergic to eggs",
+    "No egg allergy",
+    "No food allergies",
+    "I don't have eggs at home",
+    "I'm cooking for a kid with allergies",
+    "I'm allergic to peanuts",
+    "I don't eat breakfast",
+    "Don't skip the eggs",
+    "Chicken, free range if possible",
+])
+def test_no_refused_ingredients(text):
+    assert find_refused_ingredients(text) == set()
+
+
 def test_is_negated_with_extra_words():
     text = "allergic to nuts"
     position = text.index("nuts")

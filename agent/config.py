@@ -45,6 +45,13 @@ class Config:
     # How many times the agent sends an invalid meal plan back to the model for correction.
     MAX_REPAIR_ATTEMPTS = int(os.getenv("MAX_REPAIR_ATTEMPTS", "2"))
 
+    # ============ Recipe Retrieval ============
+    # Show the model real recipes that fit the user's diet and pantry (agent/recipes.py).
+    USE_RECIPE_RETRIEVAL = os.getenv("USE_RECIPE_RETRIEVAL", "true").lower() in ("true", "1", "yes")
+    RECIPES_FILE = os.getenv("RECIPES_FILE", str(REPO_ROOT / "data" / "recipes.jsonl"))
+    # At most this many recipes per meal type the user asked for (about 40 prompt tokens each).
+    RECIPES_PER_MEAL_TYPE = int(os.getenv("RECIPES_PER_MEAL_TYPE", "4"))
+
     # ============ Data Storage Settings ============
     PANTRY_FILE = os.getenv("PANTRY_FILE", str(REPO_ROOT / "data" / "pantry.json"))
     MEMORY_FILE = os.getenv("MEMORY_FILE", str(REPO_ROOT / "memory" / "conversation.json"))

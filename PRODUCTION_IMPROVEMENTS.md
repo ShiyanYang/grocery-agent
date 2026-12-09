@@ -95,7 +95,14 @@ _Last updated: 2026-11-27_
 ### Round 9: recipe retrieval
 48. ✅ **Diet detection** (`agent/diets.py`): `find_diets` reads which diets the user stated (vegetarian, vegan,
     pescatarian, gluten-free, nut-free, dairy-free) and `find_refused_ingredients` reads the foods they refused, as
-    the first step towards giving the model real recipes to plan from; nothing calls them yet.
+    the first step towards giving the model real recipes to plan from.
+49. ✅ **Curated recipes** (`data/recipes.jsonl`): 143 recipes with meal types and diet tags, checked by
+    `test/test_recipe_data.py` against forbidden words per diet.
+50. ✅ **Recipe retrieval** (`agent/recipes.py`): keeps recipes safe for every stated diet and without refused foods,
+    and ranks them by pantry items used and words the user said.
+51. ✅ **Recipes in the prompt**: after each user message, `generate_meal_plan` picks up to `RECIPES_PER_MEAL_TYPE`
+    (4) recipes per requested meal and lists them in the system prompt (`USE_RECIPE_RETRIEVAL` turns it off).
+    `python -m evals.eval --no-recipes` runs the eval without it. Eval comparison with and without retrieval: to do.
 
 ---
 

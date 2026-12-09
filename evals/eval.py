@@ -310,13 +310,16 @@ def judge_run(case: dict[str, Any], meal_plan: list[dict[str, Any]] | None,
 # ============ RUNNING ============
 
 def _worker(model_path: str, case: dict[str, Any], q: mp.Queue,
-            judge_model: str | None = None) -> None:
+            judge_model: str | None = None, use_recipes: bool = True) -> None:
     transcript: list[str] = []
     turns_used = 0
     try:
         t0 = time.time()
         agent = Agent(model_path)
         load_time = time.time() - t0
+        if not use_recipes:
+            # Passed in, not set on config: this runs in a child process with its own config.
+            agent.recipes = []
 
         # Keep eval conversations out of the user's real memory file.
         tmpdir = tempfile.mkdtemp(prefix="grocery_eval_")
@@ -372,9 +375,9 @@ def _worker(model_path: str, case: dict[str, Any], q: mp.Queue,
 
 
 def run_once(model_path: str, case: dict[str, Any], timeout: int,
-             judge_model: str | None = None) -> dict[str, Any]:
+             judge_model: str | None = None, use_recipes: bool = True) -> dict[str, Any]:
     q: mp.Queue = mp.Queue()
-    p = mp.Process(target=_worker, args=(model_path, case, q, judge_model))
+    p = mp.Process(target=_worker, args=(model_path, case, q, judge_model, use_recipes))
     p.start()
     try:
         # Read before join: a child blocked writing a large result to the queue never exits.
@@ -447,7 +450,8 @@ def category_summary(cases: list[dict[str, Any]], runs: list[dict[str, Any]]) ->
 
 
 def evaluate(model_path: str, cases: list[dict[str, Any]], repeats: int = 3, timeout: int = 300,
-             output: str = DEFAULT_OUTPUT, judge_model: str | None = None) -> dict[str, Any]:
+             output: str = DEFAULT_OUTPUT, judge_model: str | None = None,
+             use_recipes: bool = True) -> dict[str, Any]:
     runs: list[dict[str, Any]] = []
     case_summaries: dict[str, dict[str, Any]] = {}
 
@@ -455,7 +459,7 @@ def evaluate(model_path: str, cases: list[dict[str, Any]], repeats: int = 3, tim
         case_runs: list[dict[str, Any]] = []
         for i in range(max(1, repeats)):
             print(f"[{case['id']}] run {i + 1}/{repeats} ...", flush=True)
-            result = run_once(model_path, case, timeout, judge_model)
+            result = run_once(model_path, case, timeout, judge_model, use_recipes)
             score = score_run(case, result.get("meal_plan"), result.get("shopping_list"),
                               result.get("turns_used"))
             run: dict[str, Any] = {"case": case["id"], "repeat": i + 1, **result, **score}
@@ -485,6 +489,7 @@ def evaluate(model_path: str, cases: list[dict[str, Any]], repeats: int = 3, tim
     summary = {
         "model": Path(model_path).name,
         "temperature": config.LLM_TEMPERATURE,
+        "recipe_retrieval": use_recipes,
         "cases": len(cases),
         "repeats": repeats,
         "overall_pass_rate": _rate([r["passed"] for r in runs]),
@@ -523,6 +528,8 @@ def _cli():
                    help="MLX model directory used as the LLM judge (default: config.JUDGE_MODEL_PATH). "
                         "Pass the same path as --model to reuse the loaded model.")
     p.add_argument("--no-judge", action="store_true", help="Run rule checks only, without the LLM judge")
+    p.add_argument("--no-recipes", action="store_true",
+                   help="Turn recipe retrieval off, to compare results with and without it")
     args = p.parse_args()
     if args.no_judge:
         args.judge_model = None
@@ -545,7 +552,8 @@ def _cli():
             if set(case["categories"]) & set(args.category):
                 selected.append(case)
         cases = selected
-    evaluate(args.model, cases, args.repeats, args.timeout, args.output, args.judge_model)
+    evaluate(args.model, cases, args.repeats, args.timeout, args.output, args.judge_model,
+             use_recipes=not args.no_recipes)
 
 
 if __name__ == "__main__":
